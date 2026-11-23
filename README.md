@@ -1,11 +1,11 @@
 # Dahaby — دهبي
 
-تطبيق Flutter مفتوح المصدر لمتابعة سعر الدهب والفضة والدولار لحظياً، وحساب قيمة اللي عندك بالجنيه المصري.
+تطبيق Flutter لمتابعة أسعار الدهب والفضة والعملات لحظياً، ومحفظة تحسب قيمة اللي عندك بالجنيه المصري، ومساعد ذكي (agent) بيشرح الأرقام ويسجّل لك اللي عندك.
 
-An open-source Flutter app that tracks live gold, silver and USD prices and shows what your holdings are worth in Egyptian pounds.
+A Flutter app that tracks live gold, silver and currency prices, values your holdings in Egyptian pounds, and has an AI agent that explains the numbers and updates your portfolio with your confirmation.
 
-> **الحالة:** الـ backend وشاشة الأسعار اللحظية شغالين. المحفظة والمساعد الذكي في التطبيق لسه.
-> **Status:** backend and the live prices screen work. Portfolio and the in-app assistant are next.
+> **الحالة:** الأسعار والمحفظة والمساعد شغالين. الـ backend لسه محتاج يترفع على Hostinger.
+> **Status:** prices, portfolio and assistant work. The backend still needs deploying to Hostinger.
 
 ## التشغيل
 
@@ -16,7 +16,7 @@ An open-source Flutter app that tracks live gold, silver and USD prices and show
 
 ## الفكرة
 
-المستخدم يسجل اللي عنده (جرامات دهب، فضة، دولارات)، والتطبيق يجيب الأسعار من الإنترنت ويحسب:
+المستخدم يسجل اللي عنده (دهب، جنيهات دهب، فضة، و13 عملة: دولار، يورو، ريال سعودي، دينار كويتي...)، بإيده أو بإنه يقول للمساعد، والتطبيق يجيب الأسعار من الإنترنت ويحسب:
 
 - قيمة كل حاجة بالجنيه دلوقتي
 - المكسب أو الخسارة من يوم الشراء، بالرقم والنسبة
@@ -25,11 +25,11 @@ An open-source Flutter app that tracks live gold, silver and USD prices and show
 
 **الأساسية**
 
-- [x] شاشة الأسعار: دهب 24 / 21 / 18، فضة، دولار، بتتحدث لوحدها
-- [ ] محفظتي: إجمالي القيمة والمكسب أو الخسارة
-- [ ] إضافة وتعديل ومسح عمليات الشراء
+- [x] شاشة الأسعار: دهب 24 / 21 / 18، الجنيه الذهب، فضة 999 / 925، و13 عملة، بسعر الشراء والبيع والسعر العالمي، وبتتحدث لوحدها
+- [x] محفظتي: دهب وفضة وعملات، إجمالي القيمة والمكسب أو الخسارة
+- [x] إضافة وتعديل ومسح
 - [x] العمل بدون إنترنت بآخر أسعار متخزنة
-- [ ] مساعد ذكي: ملخص للسوق وشات يشرح الأرقام
+- [x] مساعد ذكي (agent): بيجيب الأسعار والتاريخ بنفسه، يحسب، ويقترح تعديلات على المحفظة تأكدها انت
 
 **الإضافية**
 
@@ -40,10 +40,10 @@ An open-source Flutter app that tracks live gold, silver and USD prices and show
 
 ## المعمارية
 
-التطبيق بيكلم سيرفر بتاعنا بس، والسيرفر هو اللي بيكلم المصادر الخارجية. كده المفاتيح ما بتطلعش بره السيرفر، والأسعار بتوصل للتطبيق لوحدها على WebSocket أول ما تتغير.
+التطبيق بيكلم سيرفر بتاعنا بس (Node.js، هيترفع على Hostinger)، والسيرفر هو اللي بيكلم المصادر الخارجية. كده مفتاح Claude ما بيطلعش بره السيرفر، والأسعار بتوصل للتطبيق لوحدها على WebSocket أول ما تتغير.
 
 ```
-تطبيق Flutter  ⇄  Backend  →  gold-api.com / Daleelak / Claude API
+تطبيق Flutter  ⇄  Backend (Node.js)  →  gold-api.com / Daleelak / open.er-api / Claude API
 ```
 
 ## مصادر البيانات
@@ -52,7 +52,7 @@ An open-source Flutter app that tracks live gold, silver and USD prices and show
 |---|---|
 | `api.gold-api.com` | السعر العالمي للدهب والفضة بالدولار، لحظي |
 | `getdaleelak.com/api/v1/feed.json` | سعر السوق المصري بالجنيه وتاريخ 30 يوم |
-| `open.er-api.com` | سعر الدولار الرسمي (احتياطي) |
+| `open.er-api.com` | السعر الرسمي لكل العملات |
 | Claude API | المساعد الذكي (المفتاح على السيرفر بس) |
 
 ```
@@ -65,7 +65,8 @@ An open-source Flutter app that tracks live gold, silver and USD prices and show
 
 ## التقنيات
 
-- Flutter و Dart
+- Flutter و Dart للتطبيق، Node.js للسيرفر
+- Claude (`claude-opus-5-5`) مع أدوات للمساعد
 - `dio` و `web_socket_channel` للاتصال بالسيرفر
 - `hive` للتخزين المحلي
 - `flutter_bloc` (Cubit) للـ state management
