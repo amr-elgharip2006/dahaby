@@ -1,4 +1,4 @@
-.dart_tool/
-.packages
-build/
+node_modules/
+data/
 .env
+*.zip
