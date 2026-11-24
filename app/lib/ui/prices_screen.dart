@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart' hide TextDirection;
+import 'package:url_launcher/url_launcher.dart';
 
+import '../data/assets.dart';
 import '../data/price_snapshot.dart';
 import '../logic/prices_cubit.dart';
+import 'common.dart';
 
-final _money = NumberFormat('#,##0.00', 'en_US');
 final _clock = DateFormat('HH:mm:ss', 'en_US');
 final _clockShort = DateFormat('HH:mm', 'en_US');
+final _usd = NumberFormat('#,##0.00', 'en_US');
 
-String _egp(double? v) => v == null ? '—' : _money.format(v);
+/// Big numbers without decimals so three columns fit on a phone.
+String _price(double? v) =>
+    v == null ? '—' : (v >= 1000 ? egpWhole(v) : egp(v));
 
 class PricesScreen extends StatelessWidget {
   const PricesScreen({super.key});
@@ -50,65 +55,94 @@ class _PricesList extends StatelessWidget {
   final PriceSnapshot snapshot;
   final bool isStale;
 
+  List<Widget> _rows(AssetKind kind) => [
+    for (final a in assets.where((a) => a.kind == kind))
+      if (snapshot.quote(a.id) != null)
+        _QuoteRow(asset: a, quote: snapshot.quote(a.id)!),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final global = snapshot.global;
-    final local = snapshot.local;
+    final text = Theme.of(context).textTheme;
+    final muted = text.bodySmall?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    final local = snapshot.localAsOf;
+    final localNote = local == null
+        ? ''
+        : ' · آخر قراءة ${_clockShort.format(local.toLocal())}';
+    final gold = _rows(AssetKind.gold);
+    final silver = _rows(AssetKind.silver);
+    final currencies = _rows(AssetKind.currency);
+    final world = snapshot.world;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         if (isStale) _StaleBanner(updatedAt: snapshot.updatedAt),
-        if (global != null) ...[
-          _HeroCard(global: global, updatedAt: snapshot.updatedAt),
+        _HeroCard(
+          quote: snapshot.quote('gold21'),
+          updatedAt: snapshot.updatedAt,
+        ),
+        if (gold.isNotEmpty) ...[
           const SizedBox(height: 16),
-          _Section(
-            title: 'السعر العالمي',
-            subtitle: 'بيتحدث لوحده · جنيه للجرام',
+          SectionCard(
+            title: 'الذهب',
+            subtitle: 'جنيه للجرام، والجنيه الذهب بالقطعة$localNote',
             children: [
-              _PriceRow(label: 'ذهب عيار 24', value: global.gold24),
-              _PriceRow(label: 'ذهب عيار 21', value: global.gold21),
-              _PriceRow(label: 'ذهب عيار 18', value: global.gold18),
-              _PriceRow(label: 'فضة', value: global.silver),
-              _PriceRow(
-                label: 'أونصة الذهب',
-                value: global.goldOunceUsd,
-                unit: 'دولار',
-              ),
+              const _QuoteHeader(refLabel: 'عالمي'),
+              ...gold,
             ],
           ),
         ],
-        if (local != null) ...[
+        if (silver.isNotEmpty) ...[
           const SizedBox(height: 16),
-          _Section(
-            title: 'سوق مصر',
-            subtitle: local.asOf == null
-                ? 'سعر الصاغة · جنيه'
-                : 'سعر الصاغة · آخر قراءة ${_clockShort.format(local.asOf!.toLocal())}',
+          SectionCard(
+            title: 'الفضة',
+            subtitle: 'جنيه للجرام',
             children: [
-              const _QuoteHeader(),
-              _QuoteRow(label: 'ذهب عيار 24', quote: local.gold24),
-              _QuoteRow(label: 'ذهب عيار 21', quote: local.gold21),
-              _QuoteRow(label: 'ذهب عيار 18', quote: local.gold18),
-              _QuoteRow(label: 'الجنيه الذهب', quote: local.goldPound),
-              _QuoteRow(label: 'فضة', quote: local.silver),
+              const _QuoteHeader(refLabel: 'عالمي'),
+              ...silver,
             ],
           ),
         ],
-        if (snapshot.usdEgp != null) ...[
+        if (currencies.isNotEmpty) ...[
           const SizedBox(height: 16),
-          _Section(
-            title: 'الدولار',
+          SectionCard(
+            title: 'العملات',
+            subtitle: 'جنيه لكل وحدة · أفضل سعر في البنوك والسعر الرسمي',
             children: [
-              _PriceRow(label: 'دولار أمريكي', value: snapshot.usdEgp),
+              const _QuoteHeader(refLabel: 'رسمي'),
+              ...currencies,
+            ],
+          ),
+        ],
+        if (world != null) ...[
+          const SizedBox(height: 16),
+          SectionCard(
+            title: 'البورصة العالمية',
+            subtitle: 'دولار للأونصة · بتتحدث لوحدها',
+            children: [
+              _UsdRow(label: 'أونصة الذهب', value: world.goldOunceUsd),
+              _UsdRow(label: 'أونصة الفضة', value: world.silverOunceUsd),
             ],
           ),
         ],
         const SizedBox(height: 20),
         Text(
-          'الأسعار استرشادية وليست نصيحة استثمارية. سعر الصاغة يختلف عن السعر العالمي.',
+          'تشتري بـ = اللي تدفعه للتاجر أو البنك. تبيع بـ = اللي هيدفعهولك. '
+          'الأسعار استرشادية وليست نصيحة استثمارية.',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          style: muted,
+        ),
+        const SizedBox(height: 4),
+        Center(
+          child: TextButton(
+            onPressed: () => launchUrl(
+              Uri.parse('https://getdaleelak.com'),
+              mode: LaunchMode.externalApplication,
+            ),
+            child: const Text('أسعار السوق المصري من Daleelak'),
           ),
         ),
       ],
@@ -117,15 +151,17 @@ class _PricesList extends StatelessWidget {
 }
 
 class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.global, required this.updatedAt});
+  const _HeroCard({required this.quote, required this.updatedAt});
 
-  final GlobalPrices global;
+  final Quote? quote;
   final DateTime updatedAt;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final onCard = scheme.onPrimaryContainer;
+    final q = quote;
     return Card(
       color: scheme.primaryContainer,
       child: Padding(
@@ -135,35 +171,33 @@ class _HeroCard extends StatelessWidget {
           children: [
             Text(
               'جرام الذهب عيار 21',
-              style: text.titleMedium?.copyWith(
-                color: scheme.onPrimaryContainer,
-              ),
+              style: text.titleMedium?.copyWith(color: onCard),
             ),
             const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                _AnimatedNumber(
-                  value: global.gold21,
+                AnimatedNumber(
+                  value: q?.ref ?? q?.value,
                   style: text.displaySmall?.copyWith(
-                    color: scheme.onPrimaryContainer,
+                    color: onCard,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'جنيه',
-                  style: text.titleMedium?.copyWith(
-                    color: scheme.onPrimaryContainer,
-                  ),
-                ),
+                Text('جنيه', style: text.titleMedium?.copyWith(color: onCard)),
               ],
             ),
             const SizedBox(height: 8),
+            if (q?.buy != null || q?.sell != null)
+              Text(
+                'عند الصاغة: تشتري بـ ${_price(q?.buy)} · تبيع بـ ${_price(q?.sell)}',
+                style: text.bodyMedium?.copyWith(color: onCard),
+              ),
             Text(
-              'سعر عالمي · آخر تغيير ${_clock.format(updatedAt.toLocal())}',
-              style: text.bodySmall?.copyWith(color: scheme.onPrimaryContainer),
+              '${q?.ref != null ? 'سعر عالمي' : 'سعر الصاغة'} · آخر تغيير ${_clock.format(updatedAt.toLocal())}',
+              style: text.bodySmall?.copyWith(color: onCard),
             ),
           ],
         ),
@@ -172,52 +206,75 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.children, this.subtitle});
+class _QuoteHeader extends StatelessWidget {
+  const _QuoteHeader({required this.refLabel});
 
-  final String title;
-  final String? subtitle;
-  final List<Widget> children;
+  final String refLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelMedium?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    Widget cell(String s) => Expanded(
+      flex: 3,
+      child: Text(s, style: style, textAlign: TextAlign.left),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          const Expanded(flex: 4, child: SizedBox()),
+          cell('تشتري بـ'),
+          cell('تبيع بـ'),
+          cell(refLabel),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuoteRow extends StatelessWidget {
+  const _QuoteRow({required this.asset, required this.quote});
+
+  final Asset asset;
+  final Quote quote;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: text.titleMedium),
-            if (subtitle != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  subtitle!,
-                  style: text.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            const SizedBox(height: 6),
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) Divider(height: 1, color: scheme.outlineVariant),
-              children[i],
-            ],
-          ],
-        ),
+    final number = text.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
+    final muted = text.bodyMedium?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    Widget cell(double? v, TextStyle? style) => Expanded(
+      flex: 3,
+      child: Text(
+        _price(v),
+        style: style,
+        textAlign: TextAlign.left,
+        textDirection: TextDirection.ltr,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(flex: 4, child: Text(asset.nameAr, style: text.bodyLarge)),
+          cell(quote.buy, number),
+          cell(quote.sell, number),
+          cell(quote.ref, muted),
+        ],
       ),
     );
   }
 }
 
-class _PriceRow extends StatelessWidget {
-  const _PriceRow({required this.label, required this.value, this.unit});
+class _UsdRow extends StatelessWidget {
+  const _UsdRow({required this.label, required this.value});
 
   final String label;
-  final double? value;
-  final String? unit;
+  final double value;
 
   @override
   Widget build(BuildContext context) {
@@ -227,121 +284,13 @@ class _PriceRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: text.bodyLarge)),
-          _AnimatedNumber(
-            value: value,
+          Text(
+            '\$${_usd.format(value)}',
+            textDirection: TextDirection.ltr,
             style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
-          if (unit != null) ...[
-            const SizedBox(width: 6),
-            Text(unit!, style: text.bodySmall),
-          ],
         ],
       ),
-    );
-  }
-}
-
-class _QuoteHeader extends StatelessWidget {
-  const _QuoteHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.labelMedium?.copyWith(
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          const Expanded(flex: 4, child: SizedBox()),
-          Expanded(
-            flex: 3,
-            child: Text('تشتري بـ', style: style, textAlign: TextAlign.left),
-          ),
-          Expanded(
-            flex: 3,
-            child: Text('تبيع بـ', style: style, textAlign: TextAlign.left),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuoteRow extends StatelessWidget {
-  const _QuoteRow({required this.label, required this.quote});
-
-  final String label;
-  final Quote? quote;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final number = text.titleSmall?.copyWith(fontWeight: FontWeight.w600);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          Expanded(flex: 4, child: Text(label, style: text.bodyLarge)),
-          Expanded(
-            flex: 3,
-            child: Text(
-              _egp(quote?.buy),
-              style: number,
-              textAlign: TextAlign.left,
-              textDirection: TextDirection.ltr,
-            ),
-          ),
-          Expanded(
-            flex: 3,
-            child: Text(
-              _egp(quote?.sell),
-              style: number,
-              textAlign: TextAlign.left,
-              textDirection: TextDirection.ltr,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Shows a number and briefly tints it green or red when it moves.
-class _AnimatedNumber extends StatefulWidget {
-  const _AnimatedNumber({required this.value, this.style});
-
-  final double? value;
-  final TextStyle? style;
-
-  @override
-  State<_AnimatedNumber> createState() => _AnimatedNumberState();
-}
-
-class _AnimatedNumberState extends State<_AnimatedNumber> {
-  Color? _flash;
-
-  @override
-  void didUpdateWidget(_AnimatedNumber old) {
-    super.didUpdateWidget(old);
-    final before = old.value;
-    final after = widget.value;
-    if (before == null || after == null || before == after) return;
-    setState(() {
-      _flash = after > before ? Colors.green.shade700 : Colors.red.shade700;
-    });
-    Future<void>.delayed(const Duration(milliseconds: 900), () {
-      if (mounted) setState(() => _flash = null);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final base = widget.style ?? DefaultTextStyle.of(context).style;
-    return AnimatedDefaultTextStyle(
-      duration: const Duration(milliseconds: 300),
-      style: base.copyWith(color: _flash ?? base.color),
-      child: Text(_egp(widget.value), textDirection: TextDirection.ltr),
     );
   }
 }
