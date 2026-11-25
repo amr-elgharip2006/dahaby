@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import Anthropic from '@anthropic-ai/sdk';
+
+import { AgentError, DahabyAgent, parseMessages } from '../src/agent.js';
+import { HistoryStore } from '../src/history.js';
+import { parsePortfolio } from '../src/portfolio.js';
+import { fakePrices, message, scriptedFetch } from './helpers.js';
+
+function agentWith(responses) {
+  const fetch = scriptedFetch(responses);
+  const client = new Anthropic({ apiKey: 'test-key', fetch, maxRetries: 0 });
+  const history = new HistoryStore();
+  history.addPoints('gold21', [
+    { date: '2026-12-11', sell: 4800 },
+    { date: '2026-12-18', sell: 5000 },
+  ]);
+  const agent = new DahabyAgent({ prices: fakePrices(), history, client });
+  return { agent, fetch };
+}
+
+const toolUse = (id, name, input) => ({ type: 'tool_use', id, name, input });
+
+test('runs tools and returns portfolio changes as proposals', async () => {
+  const { agent, fetch } = agentWith([
+    message(
+      [
+        toolUse('t1', 'get_portfolio', {}),
+        toolUse('t2', 'propose_add_holding', { asset_id: 'gold21', quantity: 10, buy_total_egp: 45000 }),
+        toolUse('t3', 'propose_remove_holding', { holding_id: 'h1' }),
+      ],
+      'tool_use',
+    ),
+    message([{ type: 'text', text: 'جهزت لك التعديل، أكده من التطبيق.' }]),
+  ]);
+
+  const result = await agent.run({
+    messages: [{ role: 'user', content: 'اشتريت 10 جرام 21 بـ 45 ألف وبعت الدولارات' }],
+    portfolio: parsePortfolio([{ id: 'h1', assetId: 'USD', quantity: 100 }]),
+  });
+
+  assert.equal(result.text, 'جهزت لك التعديل، أكده من التطبيق.');
+  assert.deepEqual(result.actions, [
+    {
+      id: 'p1',
+      type: 'add',
+      holding: { assetId: 'gold21', quantity: 10, buyPriceEgp: 4500, boughtOn: null, note: null },
+    },
+    { id: 'p2', type: 'remove', holdingId: 'h1' },
+  ]);
+
+  // The request carries the agent settings and the tools.
+  const first = fetch.requests[0].body;
+  assert.equal(first.model, 'claude-opus-5-5');
+  assert.deepEqual(first.thinking, { type: 'adaptive' });
+  assert.deepEqual(first.output_config, { effort: 'medium' });
+  assert.equal(first.fallbacks, 'default');
+  assert.ok(first.tools.some((t) => t.name === 'propose_add_holding'));
+
+  // The second request returns every tool result in one user message.
+  const results = fetch.requests[1].body.messages.at(-1).content;
+  assert.equal(results.length, 3);
+  const portfolio = JSON.parse(results[0].content[0]?.text ?? results[0].content);
+  assert.equal(portfolio.totalValueEgp, 4950);
+});
+
+test('history tool summarises the change', async () => {
+  const { agent, fetch } = agentWith([
+    message([toolUse('t1', 'get_price_history', { asset_id: 'gold21', days: 7 })], 'tool_use'),
+    message([{ type: 'text', text: 'تمام' }]),
+  ]);
+  await agent.run({ messages: [{ role: 'user', content: 'الدهب عمل ايه؟' }], portfolio: [] });
+  const result = fetch.requests[1].body.messages.at(-1).content[0];
+  const body = JSON.parse(result.content[0]?.text ?? result.content);
+  assert.equal(body.summary.changeEgp, 200);
+  assert.equal(body.summary.changePct, 4.17);
+});
+
+test('a refusal becomes a 422', async () => {
+  const { agent } = agentWith([message([], 'refusal')]);
+  await assert.rejects(
+    agent.run({ messages: [{ role: 'user', content: 'x' }], portfolio: [] }),
+    (e) => e instanceof AgentError && e.status === 422,
+  );
+});
+
+test('API errors are not forwarded to the app', async () => {
+  const { agent } = agentWith([
+    { status: 401, body: { type: 'error', error: { type: 'authentication_error', message: 'bad key sk-...' } } },
+  ]);
+  await assert.rejects(
+    agent.run({ messages: [{ role: 'user', content: 'x' }], portfolio: [] }),
+    (e) => e instanceof AgentError && e.status === 503 && !e.message.includes('sk-'),
+  );
+});
+
+test('validates the conversation', () => {
+  assert.deepEqual(parseMessages([{ role: 'user', content: 'hi' }]), [{ role: 'user', content: 'hi' }]);
+  for (const bad of [
+    [],
+    [{ role: 'assistant', content: 'hi' }],
+    [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }],
+    [{ role: 'user', content: ' ' }],
+    [{ role: 'user', content: 'x'.repeat(2001) }],
+    'hi',
+  ]) {
+    assert.throws(() => parseMessages(bad), AgentError);
+  }
+});
