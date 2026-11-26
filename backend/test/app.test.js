@@ -55,6 +55,9 @@ test('serves prices, assets and history', async () => {
   const h = await (await fetch(`${base}/history?asset=USD`)).json();
   assert.equal(h.points.length, 1);
   assert.equal((await fetch(`${base}/history?asset=BTC`)).status, 400);
+  const spark = await (await fetch(`${base}/spark?days=7`)).json();
+  assert.deepEqual(spark.assets.USD, [50]);
+  assert.deepEqual(spark.assets.EUR, []);
   assert.equal((await fetch(`${base}/nope`)).status, 404);
 });
 

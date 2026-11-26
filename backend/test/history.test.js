@@ -28,3 +28,16 @@ test('keeps the latest point per day and survives a restart', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('previous close skips today and empty days; spark lists daily values', () => {
+  const h = new HistoryStore({ now: () => new Date('2026-12-18T08:00:00Z') });
+  h.addPoints('gold21', [
+    { date: '2026-12-15', buy: 5100, sell: 5000, ref: 4400 },
+    { date: '2026-12-16', buy: null, sell: null, ref: 4420 },
+    { date: '2026-12-17', buy: null, sell: null, ref: null },
+    { date: '2026-12-18', buy: 5200, sell: 5100, ref: 4450 },
+  ]);
+  assert.equal(h.previousClose('gold21'), 4420);
+  assert.equal(h.previousClose('EUR'), null);
+  assert.deepEqual(h.spark(['gold21', 'EUR'], 30), { gold21: [5000, 4420, 5100], EUR: [] });
+});
