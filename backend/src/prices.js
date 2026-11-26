@@ -177,6 +177,8 @@ export class PriceService extends EventEmitter {
       const quote = this.local[a.id] ?? {};
       const entry = { buy: quote.buy ?? null, sell: quote.sell ?? null, ref: ref ?? null };
       if (entry.buy !== null || entry.sell !== null || entry.ref !== null) {
+        // Yesterday's close, so the app can show today's change.
+        entry.prev = this.history?.previousClose(a.id) ?? null;
         assets[a.id] = entry;
       }
     }
@@ -199,7 +201,11 @@ export class PriceService extends EventEmitter {
       localAsOf: this.localAsOf,
       assets,
     };
-    this.history?.recordToday(assets);
+    this.history?.recordToday(
+      Object.fromEntries(
+        Object.entries(assets).map(([id, { buy, sell, ref }]) => [id, { buy, sell, ref }]),
+      ),
+    );
     this.emit('change', this.snapshot);
   }
 
