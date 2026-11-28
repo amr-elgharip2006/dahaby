@@ -9,6 +9,18 @@ class PortfolioCubit extends Cubit<List<Holding>> {
 
   final PortfolioStore _store;
 
+  /// Loads the portfolio of the account that just signed in, or empties it
+  /// on sign-out. Only does something with a [SyncedPortfolioStore].
+  Future<void> useAccount(String? userId) async {
+    final store = _store;
+    if (store is! SyncedPortfolioStore) return;
+    store.useAccount(userId);
+    emit(store.read());
+    if (userId == null) return;
+    final synced = await store.sync();
+    if (!isClosed) emit(synced);
+  }
+
   Future<void> add(Holding holding) => _save([...state, holding]);
 
   Future<void> replace(Holding holding) =>
