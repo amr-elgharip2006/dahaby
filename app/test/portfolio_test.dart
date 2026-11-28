@@ -162,8 +162,9 @@ void main() {
         ),
       ),
     );
-    expect(find.text('54,950 جنيه'), findsOneWidget);
-    expect(find.textContaining('مكسب'), findsOneWidget);
+    expect(find.text('54,950'), findsOneWidget);
+    expect(find.text('مكسبك من الأول'), findsOneWidget);
+    expect(find.text('+5,000  +11.11%'), findsOneWidget);
     expect(find.text('ذهب عيار 21'), findsOneWidget);
     expect(find.text('دولار أمريكي'), findsOneWidget);
 
