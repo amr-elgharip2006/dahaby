@@ -17,11 +17,13 @@ String shortName(String assetId) => switch (assetId) {
   'SAR' => 'الريال السعودي',
   'AED' => 'الدرهم',
   'KWD' => 'الدينار الكويتي',
+  'EGP' => 'الجنيه المصري',
   _ => assetById(assetId)?.nameAr ?? assetId,
 };
 
 /// The symbol drawn on a currency coin and the coin's colour.
 (String, Color) _currencyMark(String code) => switch (code) {
+  'EGP' => ('ج.م', const Color(0xFFB4232F)),
   'USD' => (r'$', const Color(0xFF1F8A4C)),
   'EUR' => ('€', const Color(0xFF2446B8)),
   'GBP' => ('£', const Color(0xFF6B3FC9)),
@@ -52,6 +54,7 @@ class AssetIcon extends StatelessWidget {
     final asset = assetById(assetId);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final Widget mark = switch (asset?.kind) {
+      _ when assetId == 'EGP' => const _CurrencyCoin('EGP'),
       AssetKind.gold when assetId == 'goldPound' => const _Coin(),
       AssetKind.gold => _Bar(
         label: assetId.replaceAll(RegExp(r'[^0-9]'), ''),
