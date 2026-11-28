@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
 import 'package:hive/hive.dart';
 
@@ -124,6 +125,91 @@ class HivePortfolioStore implements PortfolioStore {
   Future<void> write(List<Holding> holdings) =>
       _box.put(_key, jsonEncode([for (final h in holdings) h.toJson()]));
 }
+
+/// The signed-in user's portfolio: kept on the server so it follows the
+/// account to any device, with a copy on the device so it opens offline.
+///
+/// A change made offline is marked and sent with the next sync; until then
+/// the device copy wins over the server.
+class SyncedPortfolioStore implements PortfolioStore {
+  SyncedPortfolioStore(this._box, this._dio);
+
+  static const boxName = 'portfolio';
+  final Box<String> _box;
+  final Dio _dio;
+  String? _userId;
+
+  String get _key => 'holdings:$_userId';
+  String get _dirtyKey => 'dirty:$_userId';
+
+  /// Switches to [userId]'s portfolio, or to none when null.
+  void useAccount(String? userId) => _userId = userId;
+
+  @override
+  List<Holding> read() {
+    if (_userId == null) return const [];
+    return decodeHoldings(_box.get(_key));
+  }
+
+  @override
+  Future<void> write(List<Holding> holdings) async {
+    if (_userId == null) return;
+    await _box.put(_key, encodeHoldings(holdings));
+    await _box.put(_dirtyKey, '1');
+    await _push(holdings);
+  }
+
+  /// Brings the device and the server in line and returns the result.
+  Future<List<Holding>> sync() async {
+    if (_userId == null) return const [];
+    if (_box.get(_dirtyKey) != null) {
+      final local = read();
+      await _push(local);
+      return local;
+    }
+    try {
+      final res = await _dio.get<Map<String, dynamic>>('/portfolio');
+      final list = res.data?['holdings'];
+      final holdings = [
+        if (list is List)
+          for (final h in list.map(Holding.fromJson)) ?h,
+      ];
+      await _box.put(_key, encodeHoldings(holdings));
+      return holdings;
+    } catch (_) {
+      return read(); // offline: the device copy
+    }
+  }
+
+  Future<void> _push(List<Holding> holdings) async {
+    final id = _userId;
+    try {
+      await _dio.put<void>(
+        '/portfolio',
+        data: {
+          'holdings': [for (final h in holdings) h.toJson()],
+        },
+      );
+      if (id == _userId) await _box.delete(_dirtyKey);
+    } catch (_) {
+      // Stays marked; the next change or sync sends it.
+    }
+  }
+}
+
+List<Holding> decodeHoldings(String? raw) {
+  if (raw == null) return const [];
+  try {
+    final list = jsonDecode(raw);
+    if (list is! List) return const [];
+    return [for (final h in list.map(Holding.fromJson)) ?h];
+  } catch (_) {
+    return const [];
+  }
+}
+
+String encodeHoldings(List<Holding> holdings) =>
+    jsonEncode([for (final h in holdings) h.toJson()]);
 
 /// One holding valued at today's prices.
 class HoldingValue {
