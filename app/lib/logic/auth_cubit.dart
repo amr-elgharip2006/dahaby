@@ -1,0 +1,89 @@
+import 'package:equatable/equatable.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../data/auth_repository.dart';
+
+enum AuthStatus { checking, signedOut, signedIn }
+
+class AuthState extends Equatable {
+  const AuthState({
+    this.status = AuthStatus.checking,
+    this.user,
+    this.busy = false,
+    this.error,
+  });
+
+  final AuthStatus status;
+  final User? user;
+
+  /// True while a sign-in or sign-up is on its way.
+  final bool busy;
+  final String? error;
+
+  @override
+  List<Object?> get props => [status, user, busy, error];
+}
+
+/// Who is using the app. Starts by checking the saved token.
+class AuthCubit extends Cubit<AuthState> {
+  AuthCubit(this._repository) : super(const AuthState());
+
+  final AuthRepository _repository;
+
+  Future<void> start() async {
+    if (!_repository.hasToken) {
+      emit(const AuthState(status: AuthStatus.signedOut));
+      return;
+    }
+    try {
+      final user = await _repository.current();
+      emit(
+        user == null
+            ? const AuthState(status: AuthStatus.signedOut)
+            : AuthState(status: AuthStatus.signedIn, user: user),
+      );
+    } on AuthException catch (e) {
+      emit(AuthState(status: AuthStatus.signedOut, error: e.message));
+    }
+  }
+
+  Future<void> login(String email, String password) =>
+      _attempt(() => _repository.login(email: email, password: password));
+
+  Future<void> register(String name, String email, String password) => _attempt(
+    () => _repository.register(name: name, email: email, password: password),
+  );
+
+  Future<void> logout() async {
+    await _repository.logout();
+    emit(const AuthState(status: AuthStatus.signedOut));
+  }
+
+  Future<void> deleteAccount() async {
+    try {
+      await _repository.deleteAccount();
+      emit(const AuthState(status: AuthStatus.signedOut));
+    } on AuthException catch (e) {
+      emit(AuthState(status: state.status, user: state.user, error: e.message));
+    }
+  }
+
+  void clearError() {
+    if (state.error != null) {
+      emit(AuthState(status: state.status, user: state.user));
+    }
+  }
+
+  Future<void> _attempt(Future<User> Function() call) async {
+    if (state.busy) return;
+    emit(AuthState(status: AuthStatus.signedOut, busy: true));
+    try {
+      final user = await call();
+      if (!isClosed) emit(AuthState(status: AuthStatus.signedIn, user: user));
+    } on AuthException catch (e) {
+      if (!isClosed) {
+        emit(AuthState(status: AuthStatus.signedOut, error: e.message));
+      }
+    }
+  }
+}
