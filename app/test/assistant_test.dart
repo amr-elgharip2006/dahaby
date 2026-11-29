@@ -47,7 +47,8 @@ void main() {
       (_) => _json(
         '{"text":"جهزت لك الإضافة","actions":[{"id":"p1","type":"add",'
         '"holding":{"assetId":"gold21","quantity":10,"buyPriceEgp":4500}},'
-        '{"id":"p2","type":"explode"}]}',
+        '{"id":"p2","type":"explode"}],'
+        '"steps":["get_prices","propose_add_holding",7]}',
       ),
     );
     final dio = Dio(BaseOptions(baseUrl: 'http://test'))
@@ -65,6 +66,7 @@ void main() {
 
     final reply = cubit.state.entries.last;
     expect(reply.fromUser, isFalse);
+    expect(reply.steps, ['get_prices', 'propose_add_holding']);
     expect(
       reply.proposals.single.type,
       ProposalType.add,
