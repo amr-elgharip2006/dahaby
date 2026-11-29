@@ -8,6 +8,7 @@ import '../data/assets.dart';
 import '../data/price_snapshot.dart';
 import '../logic/prices_cubit.dart';
 import '../logic/spark_cubit.dart';
+import 'account_sheet.dart';
 import 'asset_icon.dart';
 import 'asset_screen.dart';
 import 'common.dart';
@@ -195,7 +196,7 @@ class _MarketScreenState extends State<MarketScreen> {
       actions: [
         _ConnectionChip(connection),
         const ThemeToggle(),
-        const SizedBox(width: 4),
+        const AccountButton(),
       ],
     );
   }
