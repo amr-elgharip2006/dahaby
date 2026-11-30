@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
 
 import '../config.dart';
+import 'lang.dart';
 import 'portfolio.dart';
 
 enum ProposalType { add, update, remove }
@@ -119,6 +120,16 @@ class AssistantRepository {
   Future<AgentReply> ask(List<ChatTurn> conversation, List<Holding> holdings) {
     return _post('/ai/agent', {
       'messages': [for (final t in _window(conversation)) t.toJson()],
+      'lang': AppLang.isEnglish ? 'en' : 'ar',
+      'portfolio': [for (final h in holdings) h.toJson()],
+    });
+  }
+
+  /// A one-off look at the portfolio: break-even points, past ranges and
+  /// what-if scenarios. Never advice or a forecast.
+  Future<AgentReply> analysis(List<Holding> holdings) {
+    return _post('/ai/analysis', {
+      'lang': AppLang.isEnglish ? 'en' : 'ar',
       'portfolio': [for (final h in holdings) h.toJson()],
     });
   }
@@ -138,7 +149,12 @@ class AssistantRepository {
       final data = res.data ?? const {};
       final text = data['text'];
       if (text is! String) {
-        throw const AssistantException('رد غير متوقع من السيرفر.');
+        throw AssistantException(
+          AppLang.t(
+            'رد غير متوقع من السيرفر.',
+            'Unexpected reply from the server.',
+          ),
+        );
       }
       final actions = data['actions'];
       final steps = data['steps'];
@@ -162,11 +178,26 @@ class AssistantRepository {
   static String _messageFor(DioException e) {
     final status = e.response?.statusCode;
     return switch (status) {
-      null => 'مش قادرين نوصل للمساعد. اتأكد من الإنترنت وجرب تاني.',
-      429 => 'استخدمت المساعد كتير الساعة دي. جرب كمان شوية.',
-      422 => 'المساعد مش هيقدر يجاوب على ده. جرب تسأل بطريقة تانية.',
-      503 => 'المساعد مش متاح دلوقتي. جرب كمان شوية.',
-      _ => 'حصلت مشكلة في المساعد ($status). جرب تاني.',
+      null => AppLang.t(
+        'مش قادرين نوصل للمساعد. اتأكد من الإنترنت وجرب تاني.',
+        "Can't reach the assistant. Check your connection and try again.",
+      ),
+      429 => AppLang.t(
+        'استخدمت المساعد كتير الساعة دي. جرب كمان شوية.',
+        'You used the assistant a lot this hour. Try again soon.',
+      ),
+      422 => AppLang.t(
+        'المساعد مش هيقدر يجاوب على ده. جرب تسأل بطريقة تانية.',
+        "The assistant can't answer that. Try asking another way.",
+      ),
+      503 => AppLang.t(
+        'المساعد مش متاح دلوقتي. جرب كمان شوية.',
+        'The assistant is not available right now. Try again soon.',
+      ),
+      _ => AppLang.t(
+        'حصلت مشكلة في المساعد ($status). جرب تاني.',
+        'The assistant had a problem ($status). Try again.',
+      ),
     };
   }
 }
