@@ -1,6 +1,7 @@
 import http from 'node:http';
 import path from 'node:path';
 
+import { AccountStore } from './accounts.js';
 import { DahabyAgent } from './agent.js';
 import { attachPriceSocket, buildApp } from './app.js';
 import { HistoryStore } from './history.js';
@@ -8,22 +9,29 @@ import { PriceService } from './prices.js';
 import { RateLimiter } from './rate-limiter.js';
 
 // Configuration comes from environment variables:
-//   PORT                  port to listen on (default 8080; Hostinger sets it)
+//   PORT                  port to listen on (default 8080)
 //   ANTHROPIC_API_KEY     Claude API key. Without it the assistant answers 503.
 //   CLAUDE_MODEL          model id (default claude-opus-5-5)
 //   CLAUDE_EFFORT         low | medium | high (default medium)
+//   ADMIN_EMAILS          comma-separated emails whose accounts can open /admin
 //   APP_KEY               optional; when set, assistant calls must send it in x-app-key
 //   AI_PER_CLIENT_HOURLY  assistant requests per caller per hour (default 20)
 //   AI_DAILY_LIMIT        assistant requests per day for everyone together (default 300)
 //   TRUST_PROXY           proxy hops in front of the app (default 1)
-//   DATA_DIR              where price history is saved (default ./data)
+//   DATA_DIR              where the database and price history are saved (default ./data)
 //   GLOBAL_POLL_SECONDS   how often to poll the world price (default 15)
 const env = process.env;
 const int = (v, fallback) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : fallback);
 const log = (message) => console.log(`${new Date().toISOString()} ${message}`);
 
+const dataDir = path.resolve(env.DATA_DIR ?? 'data');
+const accounts = new AccountStore({
+  file: path.join(dataDir, 'dahaby.db'),
+  adminEmails: (env.ADMIN_EMAILS ?? '').split(','),
+});
+
 const history = new HistoryStore({
-  file: path.resolve(env.DATA_DIR ?? 'data', 'history.json'),
+  file: path.join(dataDir, 'history.json'),
   log,
 });
 await history.load();
@@ -50,7 +58,9 @@ const agent = env.ANTHROPIC_API_KEY
 const app = buildApp({
   prices,
   history,
+  accounts,
   agent,
+  status: { anthropicKey: Boolean(env.ANTHROPIC_API_KEY) },
   appKey: env.APP_KEY || null,
   trustProxy: int(env.TRUST_PROXY, 1),
   perClient: new RateLimiter({ limit: int(env.AI_PER_CLIENT_HOURLY, 20), windowMs: 60 * 60_000 }),
@@ -67,6 +77,7 @@ server.listen(port, () =>
 const shutdown = async () => {
   prices.stop();
   await history.stop();
+  accounts.close();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 3000).unref();
 };
