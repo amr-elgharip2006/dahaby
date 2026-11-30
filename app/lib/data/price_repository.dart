@@ -99,6 +99,25 @@ class PriceRepository {
     ];
   }
 
+  /// Weekly official (currencies) or world (metals) prices since March 2024,
+  /// oldest first, as points with only [HistoryPoint.ref] set.
+  Future<List<HistoryPoint>> longHistory(String assetId) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/history/long',
+      queryParameters: {'asset': assetId},
+    );
+    return [
+      for (final p in (res.data?['points'] as List? ?? const []))
+        if (p is Map &&
+            p['value'] is num &&
+            DateTime.tryParse('${p['date']}') != null)
+          HistoryPoint(
+            date: DateTime.parse('${p['date']}'),
+            ref: (p['value'] as num).toDouble(),
+          ),
+    ];
+  }
+
   /// Live prices. The backend pushes a snapshot on connect and again every
   /// time a price moves. The stream ends or errors when the connection drops;
   /// the caller decides when to reconnect.
