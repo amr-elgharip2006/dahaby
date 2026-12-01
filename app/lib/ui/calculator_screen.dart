@@ -5,8 +5,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../data/assets.dart';
 import '../data/price_snapshot.dart';
 import '../logic/prices_cubit.dart';
+import 'app_header.dart';
 import 'asset_icon.dart';
 import 'common.dart';
+import 'l10n.dart';
 import 'theme.dart';
 
 /// Reads a number the user typed, allowing Arabic digits and commas.
@@ -120,10 +122,16 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     final result = input == null
         ? const CalcResult()
         : CalcResult.compute(mode: _mode, input: input, quote: quote, fee: fee);
-    final unitName = asset.isCurrency ? asset.id : asset.unitAr;
+    final unitName = context.unitName(asset);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('الحاسبة')),
+      appBar: DahabyHeader(
+        title: context.t('الحاسبة', 'Calculator'),
+        subtitle: context.t(
+          'احسب قبل ما تشتري أو تبيع',
+          'Work it out before you buy or sell',
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
         children: [
@@ -137,7 +145,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                     padding: const EdgeInsetsDirectional.only(end: 8),
                     child: ChoiceChip(
                       avatar: AssetIcon(id, size: 24),
-                      label: Text(shortName(id)),
+                      label: Text(shortName(id, en: context.isEn)),
                       selected: _assetId == id,
                       onSelected: (_) => setState(() => _assetId = id),
                     ),
@@ -148,12 +156,15 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           const SizedBox(height: 14),
           SegmentedButton<CalcMode>(
             showSelectedIcon: false,
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: CalcMode.quantity,
-                label: Text('معايا كمية'),
+                label: Text(context.t('معايا كمية', 'I have an amount')),
               ),
-              ButtonSegment(value: CalcMode.money, label: Text('معايا فلوس')),
+              ButtonSegment(
+                value: CalcMode.money,
+                label: Text(context.t('معايا فلوس', 'I have money')),
+              ),
             ],
             selected: {_mode},
             onSelectionChanged: (s) => setState(() => _mode = s.first),
@@ -170,11 +181,14 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
             ),
             decoration: InputDecoration(
               labelText: _mode == CalcMode.quantity
-                  ? 'الكمية'
-                  : 'المبلغ اللي معاك',
-              suffixText: _mode == CalcMode.quantity ? unitName : 'جنيه',
+                  ? context.t('الكمية', 'Amount')
+                  : context.t('المبلغ اللي معاك', 'Money you have'),
+              suffixText: _mode == CalcMode.quantity ? unitName : context.pound,
               errorText: _input.text.isNotEmpty && (input == null || input <= 0)
-                  ? 'اكتب رقم أكبر من صفر'
+                  ? context.t(
+                      'اكتب رقم أكبر من صفر',
+                      'Enter a number above zero',
+                    )
                   : null,
             ),
           ),
@@ -187,23 +201,44 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               ),
               inputFormatters: [_decimal],
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'المصنعية للجرام (اختياري)',
-                helperText: 'بتتضاف على سعر الشراء بس',
-                suffixText: 'جنيه',
+              decoration: InputDecoration(
+                labelText: context.t(
+                  'المصنعية للجرام (اختياري)',
+                  'Making fee per gram (optional)',
+                ),
+                helperText: context.t(
+                  'بتتضاف على سعر الشراء بس',
+                  'Added to the buy price only',
+                ),
+                suffixText: context.pound,
               ),
             ),
           ],
           const SizedBox(height: 18),
           if (quote == null)
-            const Text('مفيش سعر للنوع ده دلوقتي.')
+            Text(
+              context.t(
+                'مفيش سعر للنوع ده دلوقتي.',
+                'No price for this right now.',
+              ),
+            )
           else if (_mode == CalcMode.quantity)
             _ResultCard(
               rows: [
-                ('لو بعت هتاخد', result.sellTotal, true),
-                ('لو اشتريت هتدفع', result.buyTotal, false),
                 (
-                  asset.isCurrency ? 'بالسعر الرسمي' : 'بالسعر العالمي',
+                  context.t('لو بعت هتاخد', 'If you sell, you get'),
+                  result.sellTotal,
+                  true,
+                ),
+                (
+                  context.t('لو اشتريت هتدفع', 'If you buy, you pay'),
+                  result.buyTotal,
+                  false,
+                ),
+                (
+                  asset.isCurrency
+                      ? context.t('بالسعر الرسمي', 'At the official rate')
+                      : context.t('بالسعر العالمي', 'At the world price'),
                   result.refTotal,
                   false,
                 ),
@@ -213,7 +248,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
             _UnitsCard(units: result.units, unitName: unitName),
           const SizedBox(height: 10),
           Text(
-            'الحساب بأسعار السوق المصري دلوقتي، وبيتحدث لوحده مع كل تغيير.',
+            context.t(
+              'الحساب بأسعار السوق المصري دلوقتي، وبيتحدث لوحده مع كل تغيير.',
+              'Uses Egyptian market prices right now, and updates by itself.',
+            ),
             style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),
@@ -264,9 +302,9 @@ class _ResultCard extends StatelessWidget {
                         ),
                   ),
                   const SizedBox(width: 4),
-                  const Text(
-                    'جنيه',
-                    style: TextStyle(color: Color(0xFFB9C2D3)),
+                  Text(
+                    context.pound,
+                    style: const TextStyle(color: Color(0xFFB9C2D3)),
                   ),
                 ],
               ),
@@ -297,7 +335,7 @@ class _UnitsCard extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            'تقدر تشتري',
+            context.t('تقدر تشتري', 'You can buy'),
             style: text.bodyLarge?.copyWith(color: const Color(0xFFB9C2D3)),
           ),
           const SizedBox(height: 4),
