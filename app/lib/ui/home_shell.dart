@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 
@@ -6,6 +7,7 @@ import 'asset_screen.dart';
 import 'calculator_screen.dart';
 import 'converter_screen.dart';
 import 'glass.dart';
+import 'l10n.dart';
 import 'market_screen.dart';
 import 'portfolio_screen.dart';
 
@@ -22,20 +24,32 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
 
-  static const _tabs = [
+  List<GlassTab> _tabs(BuildContext context) => [
     GlassTab(
       LucideIcons.chartCandlestick,
       LucideIcons600.chartCandlestick,
-      'السوق',
+      context.t('السوق', 'Market'),
     ),
-    GlassTab(LucideIcons.chartSpline, LucideIcons600.chartSpline, 'الرسم'),
+    GlassTab(
+      LucideIcons.chartSpline,
+      LucideIcons600.chartSpline,
+      context.t('الرسم', 'Charts'),
+    ),
     GlassTab(
       LucideIcons.arrowLeftRight,
       LucideIcons600.arrowLeftRight,
-      'التحويل',
+      context.t('التحويل', 'Convert'),
     ),
-    GlassTab(LucideIcons.wallet, LucideIcons600.wallet, 'محفظتي'),
-    GlassTab(LucideIcons.calculator, LucideIcons600.calculator, 'الحاسبة'),
+    GlassTab(
+      LucideIcons.wallet,
+      LucideIcons600.wallet,
+      context.t('محفظتي', 'Portfolio'),
+    ),
+    GlassTab(
+      LucideIcons.calculator,
+      LucideIcons600.calculator,
+      context.t('الحاسبة', 'Calculator'),
+    ),
   ];
 
   @override
@@ -54,9 +68,12 @@ class _HomeShellState extends State<HomeShell> {
         ],
       ),
       bottomNavigationBar: GlassTabBar(
-        tabs: _tabs,
+        tabs: _tabs(context),
         index: _tab,
-        onSelect: (i) => setState(() => _tab = i),
+        onSelect: (i) {
+          if (i != _tab) HapticFeedback.selectionClick();
+          setState(() => _tab = i);
+        },
       ),
     );
   }
