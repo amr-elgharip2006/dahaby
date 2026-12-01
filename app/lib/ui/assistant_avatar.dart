@@ -2,25 +2,24 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// "دهبي", the assistant's face: a glossy gold orb with eyes that blink and
-/// look around. While it [thinking], a light ring spins round it and the eyes
-/// glance from side to side.
-class AssistantAvatar extends StatefulWidget {
-  const AssistantAvatar({super.key, this.size = 40, this.thinking = false});
+/// "دهبي", the assistant: a glassy orb of slowly turning gold and violet
+/// light. While it is [thinking] the light turns faster, the orb breathes and
+/// a thin ring spins round it.
+class AssistantOrb extends StatefulWidget {
+  const AssistantOrb({super.key, this.size = 40, this.thinking = false});
 
   final double size;
   final bool thinking;
 
   @override
-  State<AssistantAvatar> createState() => _AssistantAvatarState();
+  State<AssistantOrb> createState() => _AssistantOrbState();
 }
 
-class _AssistantAvatarState extends State<AssistantAvatar>
+class _AssistantOrbState extends State<AssistantOrb>
     with SingleTickerProviderStateMixin {
-  // One slow clock drives the blink, the glance and the ring.
   late final _clock = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 4),
+    duration: const Duration(seconds: 8),
   );
 
   @override
@@ -46,147 +45,163 @@ class _AssistantAvatarState extends State<AssistantAvatar>
         animation: _clock,
         builder: (context, _) => CustomPaint(
           size: Size.square(widget.size),
-          painter: _FacePainter(t: _clock.value, thinking: widget.thinking),
+          painter: _OrbPainter(t: _clock.value, thinking: widget.thinking),
         ),
       ),
     );
   }
 }
 
-class _FacePainter extends CustomPainter {
-  _FacePainter({required this.t, required this.thinking});
+class _OrbPainter extends CustomPainter {
+  _OrbPainter({required this.t, required this.thinking});
 
-  /// 0..1 over four seconds.
+  /// 0..1, one turn of the clock.
   final double t;
   final bool thinking;
 
+  static const _gold = Color(0xFFF5C451);
+  static const _amber = Color(0xFFE08A1E);
+  static const _violet = Color(0xFF8B5CF6);
+  static const _cyan = Color(0xFF38BDF8);
+  static const _ink = Color(0xFF151A26);
+
   @override
   void paint(Canvas canvas, Size size) {
-    final s = size.width;
-    final c = Offset(s / 2, s / 2);
-    final r = s / 2;
+    final c = size.center(Offset.zero);
+    final turn = t * 2 * math.pi * (thinking ? 3 : 1);
+    final breathe = thinking ? 1 + 0.035 * math.sin(t * 2 * math.pi * 6) : 1.0;
+    final r = size.width / 2 * (thinking ? 0.86 : 0.94) * breathe;
 
-    // A spinning arc of light while thinking.
-    if (thinking) {
-      final ring = Rect.fromCircle(center: c, radius: r - s * 0.02);
-      canvas.drawArc(
-        ring,
-        t * math.pi * 8,
-        math.pi * 1.1,
-        false,
+    // Soft glow behind.
+    canvas.drawCircle(
+      c,
+      r * 1.02,
+      Paint()
+        ..color = _gold.withValues(alpha: 0.35)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.22),
+    );
+
+    final orb = Rect.fromCircle(center: c, radius: r);
+    canvas.save();
+    canvas.clipPath(Path()..addOval(orb));
+
+    // Dark core so the colours glow.
+    canvas.drawRect(orb, Paint()..color = _ink);
+
+    // Turning sweep of colour.
+    canvas.drawRect(
+      orb,
+      Paint()
+        ..shader = SweepGradient(
+          transform: GradientRotation(turn),
+          colors: const [_gold, _amber, _violet, _cyan, _gold],
+        ).createShader(orb),
+    );
+
+    // Three drifting blobs of light give it depth.
+    void blob(double phase, double dist, double radius, Color color) {
+      final a = turn * (phase > 0 ? 1 : -1) + phase;
+      final p = c + Offset(math.cos(a), math.sin(a)) * r * dist;
+      canvas.drawCircle(
+        p,
+        r * radius,
         Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = s * 0.06
-          ..strokeCap = StrokeCap.round
-          ..shader = SweepGradient(
-            colors: const [Color(0x00FFF3C4), Color(0xFFFFF3C4)],
-            transform: GradientRotation(t * math.pi * 8),
-          ).createShader(ring),
+          ..color = color
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.35),
       );
     }
 
-    // The orb: deep gold at the rim, bright toward the top light.
-    final orbR = thinking ? r * 0.84 : r;
-    final orb = Rect.fromCircle(center: c, radius: orbR);
-    canvas.drawCircle(
-      c,
-      orbR,
+    blob(0.6, 0.45, 0.55, _gold.withValues(alpha: 0.9));
+    blob(-2.2, 0.5, 0.5, _violet.withValues(alpha: 0.85));
+    blob(3.4, 0.4, 0.35, Colors.white.withValues(alpha: 0.45));
+
+    // Shading: lit from the top left, darker at the bottom right.
+    canvas.drawRect(
+      orb,
       Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-0.35, -0.45),
-          radius: 1.05,
-          colors: [Color(0xFFFFF1B8), Color(0xFFF0C64E), Color(0xFFB8860B)],
-          stops: [0, 0.45, 1],
+        ..shader = RadialGradient(
+          center: const Alignment(-0.35, -0.45),
+          radius: 1.1,
+          colors: [
+            Colors.white.withValues(alpha: 0.0),
+            Colors.black.withValues(alpha: 0.0),
+            Colors.black.withValues(alpha: 0.35),
+          ],
+          stops: const [0, 0.55, 1],
         ).createShader(orb),
     );
-    // Gloss on the upper left.
-    final gloss = Rect.fromCenter(
-      center: c.translate(-orbR * 0.28, -orbR * 0.5),
-      width: orbR * 0.9,
-      height: orbR * 0.42,
+    canvas.restore();
+
+    // Glass highlight.
+    final hl = Rect.fromCenter(
+      center: c + Offset(-r * 0.28, -r * 0.42),
+      width: r * 0.95,
+      height: r * 0.5,
     );
     canvas.drawOval(
-      gloss,
+      hl,
       Paint()
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
             Colors.white.withValues(alpha: 0.75),
-            Colors.white.withValues(alpha: 0),
+            Colors.white.withValues(alpha: 0.0),
           ],
-        ).createShader(gloss),
+        ).createShader(hl),
     );
 
-    // Eyes: blink once per cycle; glance sideways while thinking.
-    final blink = _blink(t);
-    final glance = thinking ? math.sin(t * math.pi * 6) * orbR * 0.12 : 0.0;
-    final eyeW = orbR * 0.17;
-    final eyeH = orbR * 0.34 * blink + orbR * 0.04;
-    final eyeY = c.dy + orbR * 0.02;
-    final ink = Paint()..color = const Color(0xFF2B1F00);
-    for (final dx in [-orbR * 0.3, orbR * 0.3]) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset(c.dx + dx + glance, eyeY),
-            width: eyeW,
-            height: eyeH,
-          ),
-          Radius.circular(eyeW / 2),
-        ),
-        ink,
-      );
-    }
-
-    // A small smile.
-    final smile = Path()
-      ..moveTo(c.dx - orbR * 0.18 + glance * 0.5, c.dy + orbR * 0.36)
-      ..quadraticBezierTo(
-        c.dx + glance * 0.5,
-        c.dy + orbR * 0.5,
-        c.dx + orbR * 0.18 + glance * 0.5,
-        c.dy + orbR * 0.36,
-      );
-    canvas.drawPath(
-      smile,
+    // Thin rim.
+    canvas.drawCircle(
+      c,
+      r,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = orbR * 0.08
-        ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFF2B1F00),
+        ..strokeWidth = math.max(1, r * 0.05)
+        ..color = Colors.white.withValues(alpha: 0.35),
     );
 
-    // A sparkle above, twinkling.
-    final tw = 0.75 + 0.25 * math.sin(t * math.pi * 4);
+    // A small four-point sparkle that twinkles.
+    final tw = (math.sin(t * 2 * math.pi * 2) + 1) / 2;
     _sparkle(
       canvas,
-      c.translate(orbR * 0.62, -orbR * 0.66),
-      orbR * 0.26 * tw,
-      Colors.white,
+      c + Offset(r * 0.42, -r * 0.38),
+      r * (0.16 + 0.08 * tw),
+      Colors.white.withValues(alpha: 0.6 + 0.4 * tw),
     );
+
+    // Spinning ring while thinking.
+    if (thinking) {
+      final ring = Rect.fromCircle(center: c, radius: size.width / 2 - 1);
+      canvas.drawArc(
+        ring,
+        turn * 2,
+        math.pi * 1.2,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = math.max(1.5, size.width * 0.05)
+          ..shader = SweepGradient(
+            transform: GradientRotation(turn * 2),
+            colors: [_gold.withValues(alpha: 0), _gold, _violet],
+            stops: const [0, 0.35, 0.6],
+          ).createShader(ring),
+      );
+    }
   }
 
-  /// 1 = open, dipping to 0 briefly near the end of the cycle.
-  static double _blink(double t) {
-    const start = 0.90, end = 0.96;
-    if (t < start || t > end) return 1;
-    final p = (t - start) / (end - start);
-    return (1 - math.sin(p * math.pi)).clamp(0.0, 1.0);
-  }
-
-  static void _sparkle(Canvas canvas, Offset at, double r, Color color) {
-    final p = Path()
-      ..moveTo(at.dx, at.dy - r)
-      ..quadraticBezierTo(at.dx, at.dy, at.dx + r, at.dy)
-      ..quadraticBezierTo(at.dx, at.dy, at.dx, at.dy + r)
-      ..quadraticBezierTo(at.dx, at.dy, at.dx - r, at.dy)
-      ..quadraticBezierTo(at.dx, at.dy, at.dx, at.dy - r)
+  void _sparkle(Canvas canvas, Offset p, double s, Color color) {
+    final path = Path()
+      ..moveTo(p.dx, p.dy - s)
+      ..quadraticBezierTo(p.dx, p.dy, p.dx + s, p.dy)
+      ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy + s)
+      ..quadraticBezierTo(p.dx, p.dy, p.dx - s, p.dy)
+      ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy - s)
       ..close();
-    canvas.drawPath(p, Paint()..color = color);
+    canvas.drawPath(path, Paint()..color = color);
   }
 
   @override
-  bool shouldRepaint(_FacePainter old) =>
-      old.t != t || old.thinking != thinking;
+  bool shouldRepaint(_OrbPainter old) => old.t != t || old.thinking != thinking;
 }
