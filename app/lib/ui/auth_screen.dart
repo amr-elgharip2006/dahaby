@@ -3,7 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../logic/auth_cubit.dart';
+import '../logic/settings_cubit.dart';
 import 'glass.dart';
+import 'l10n.dart';
 import 'logo.dart';
 import 'theme.dart';
 
@@ -55,6 +57,15 @@ class _AuthScreenState extends State<AuthScreen> {
             body: Stack(
               children: [
                 const Positioned.fill(child: _Backdrop()),
+                const SafeArea(
+                  child: Align(
+                    alignment: AlignmentDirectional.topEnd,
+                    child: Padding(
+                      padding: EdgeInsets.all(12),
+                      child: _LanguageButton(),
+                    ),
+                  ),
+                ),
                 SafeArea(
                   child: Center(
                     child: SingleChildScrollView(
@@ -66,14 +77,17 @@ class _AuthScreenState extends State<AuthScreen> {
                             const DahabyLogo(size: 76),
                             const SizedBox(height: 14),
                             Text(
-                              'دهبي',
+                              context.t('دهبي', 'Dahaby'),
                               style: text.displaySmall?.copyWith(
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white,
                               ),
                             ),
                             Text(
-                              'بورصة الدهب والعملات في جيبك',
+                              context.t(
+                                'بورصة الدهب والعملات في جيبك',
+                                'The gold & currency market in your pocket',
+                              ),
                               style: text.bodyLarge?.copyWith(
                                 color: const Color(0xFFB9C2D3),
                               ),
@@ -120,16 +134,21 @@ class _AuthScreenState extends State<AuthScreen> {
                                                   autofillHints: const [
                                                     AutofillHints.name,
                                                   ],
-                                                  decoration:
-                                                      const InputDecoration(
-                                                        labelText: 'اسمك',
-                                                        prefixIcon: Icon(
-                                                          LucideIcons.user,
-                                                        ),
-                                                      ),
+                                                  decoration: InputDecoration(
+                                                    labelText: context.t(
+                                                      'اسمك',
+                                                      'Your name',
+                                                    ),
+                                                    prefixIcon: const Icon(
+                                                      LucideIcons.user,
+                                                    ),
+                                                  ),
                                                   validator: (v) =>
                                                       (v ?? '').trim().isEmpty
-                                                      ? 'اكتب اسمك'
+                                                      ? context.t(
+                                                          'اكتب اسمك',
+                                                          'Enter your name',
+                                                        )
                                                       : null,
                                                 ),
                                               )
@@ -147,16 +166,24 @@ class _AuthScreenState extends State<AuthScreen> {
                                         autofillHints: const [
                                           AutofillHints.email,
                                         ],
-                                        decoration: const InputDecoration(
-                                          labelText: 'الإيميل',
-                                          prefixIcon: Icon(LucideIcons.mail),
+                                        decoration: InputDecoration(
+                                          labelText: context.t(
+                                            'الإيميل',
+                                            'Email',
+                                          ),
+                                          prefixIcon: const Icon(
+                                            LucideIcons.mail,
+                                          ),
                                         ),
                                         validator: (v) =>
                                             RegExp(
                                               r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
                                             ).hasMatch((v ?? '').trim())
                                             ? null
-                                            : 'الإيميل مش مظبوط',
+                                            : context.t(
+                                                'الإيميل مش مظبوط',
+                                                'This email is not valid',
+                                              ),
                                       ),
                                       const SizedBox(height: 12),
                                       TextFormField(
@@ -171,17 +198,23 @@ class _AuthScreenState extends State<AuthScreen> {
                                         ],
                                         onFieldSubmitted: (_) => _submit(),
                                         decoration: InputDecoration(
-                                          labelText: 'الباسورد',
+                                          labelText: context.t(
+                                            'الباسورد',
+                                            'Password',
+                                          ),
                                           helperText: _register
-                                              ? '8 حروف أو أكتر'
+                                              ? context.t(
+                                                  '8 حروف أو أكتر',
+                                                  '8 characters or more',
+                                                )
                                               : null,
                                           prefixIcon: const Icon(
                                             LucideIcons.lock,
                                           ),
                                           suffixIcon: IconButton(
                                             tooltip: _hidePassword
-                                                ? 'إظهار'
-                                                : 'إخفاء',
+                                                ? context.t('إظهار', 'Show')
+                                                : context.t('إخفاء', 'Hide'),
                                             onPressed: () => setState(
                                               () => _hidePassword =
                                                   !_hidePassword,
@@ -195,9 +228,15 @@ class _AuthScreenState extends State<AuthScreen> {
                                         ),
                                         validator: (v) =>
                                             (v ?? '').length < 8 && _register
-                                            ? 'الباسورد لازم يكون 8 حروف أو أكتر'
+                                            ? context.t(
+                                                'الباسورد لازم يكون 8 حروف أو أكتر',
+                                                'Password needs at least 8 characters',
+                                              )
                                             : (v ?? '').isEmpty
-                                            ? 'اكتب الباسورد'
+                                            ? context.t(
+                                                'اكتب الباسورد',
+                                                'Enter your password',
+                                              )
                                             : null,
                                       ),
                                       if (state.error != null) ...[
@@ -209,8 +248,11 @@ class _AuthScreenState extends State<AuthScreen> {
                                         key: const Key('auth-submit'),
                                         busy: state.busy,
                                         label: _register
-                                            ? 'اعمل حسابك'
-                                            : 'ادخل',
+                                            ? context.t(
+                                                'اعمل حسابك',
+                                                'Create account',
+                                              )
+                                            : context.t('ادخل', 'Sign in'),
                                         onPressed: _submit,
                                       ),
                                     ],
@@ -220,7 +262,10 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                             const SizedBox(height: 18),
                             Text(
-                              'محفظتك بتتحفظ على حسابك، فتبان لك من أي جهاز.',
+                              context.t(
+                                'محفظتك بتتحفظ على حسابك، فتبان لك من أي جهاز.',
+                                'Your portfolio is saved to your account, so it shows on any device.',
+                              ),
                               textAlign: TextAlign.center,
                               style: text.bodySmall?.copyWith(
                                 color: const Color(0xFF8E99AD),
@@ -290,7 +335,12 @@ class _ModeSwitch extends StatelessWidget {
               ),
             ),
           ),
-          Row(children: [side('دخول', false), side('حساب جديد', true)]),
+          Row(
+            children: [
+              side(context.t('دخول', 'Sign in'), false),
+              side(context.t('حساب جديد', 'New account'), true),
+            ],
+          ),
         ],
       ),
     );
@@ -423,6 +473,29 @@ class SplashScreen extends StatelessWidget {
     return const Scaffold(
       backgroundColor: Color(0xFF07090F),
       body: Center(child: DahabyLogo(size: 76)),
+    );
+  }
+}
+
+/// Switches between العربية and English before signing in.
+class _LanguageButton extends StatelessWidget {
+  const _LanguageButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<LocaleCubit?>();
+    if (cubit == null) return const SizedBox.shrink();
+    final en = context.isEn;
+    return TextButton.icon(
+      key: const Key('auth-language'),
+      style: TextButton.styleFrom(
+        foregroundColor: Colors.white,
+        backgroundColor: Colors.white.withValues(alpha: 0.08),
+        shape: const StadiumBorder(),
+      ),
+      onPressed: () => cubit.set(en ? 'ar' : 'en'),
+      icon: const Icon(LucideIcons.globe, size: 18),
+      label: Text(en ? 'العربية' : 'English'),
     );
   }
 }
