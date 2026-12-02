@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 /// Dahaby's brand colours: the same gold in light and dark mode.
@@ -43,20 +45,20 @@ class MarketColors extends ThemeExtension<MarketColors> {
   final Color line;
 
   static const light = MarketColors(
-    gain: Color(0xFF0E9F6E),
-    loss: Color(0xFFE02424),
-    flat: Color(0xFF6B7280),
+    gain: Color(0xFF079455),
+    loss: Color(0xFFE5383B),
+    flat: Color(0xFF7A8294),
     silver: Color(0xFF8A94A6),
-    panel: Color(0xFF0F172A),
-    line: Color(0xFFEDEFF3),
+    panel: Color(0xFF151922),
+    line: Color(0xFFEDEEF1),
   );
   static const dark = MarketColors(
-    gain: Color(0xFF2FD28A),
-    loss: Color(0xFFFF5C5C),
-    flat: Color(0xFF8B95A7),
+    gain: Color(0xFF3CCB7F),
+    loss: Color(0xFFFF6464),
+    flat: Color(0xFF8A90A0),
     silver: Color(0xFFB4BECC),
-    panel: Color(0xFF070A10),
-    line: Color(0xFF1C2433),
+    panel: Color(0xFF07090D),
+    line: Color(0xFF20242E),
   );
 
   static MarketColors of(BuildContext context) =>
@@ -112,32 +114,33 @@ ThemeData dahabyTheme(Brightness brightness) {
         seedColor: Brand.gold,
         brightness: brightness,
       ).copyWith(
-        primary: dark ? const Color(0xFFE8B84A) : const Color(0xFFB07F10),
+        primary: dark ? const Color(0xFFEDC25E) : const Color(0xFFA8770A),
         onPrimary: dark ? const Color(0xFF231800) : Colors.white,
         primaryContainer: dark
-            ? const Color(0xFF3A2D0C)
-            : const Color(0xFFFBEFD0),
+            ? const Color(0xFF3A2E10)
+            : const Color(0xFFFBF0D4),
         onPrimaryContainer: dark
             ? const Color(0xFFF6DC8C)
             : const Color(0xFF4A3500),
-        surface: dark ? const Color(0xFF0B0F17) : const Color(0xFFF4F5F8),
-        surfaceContainerLowest: dark ? const Color(0xFF121826) : Colors.white,
-        surfaceContainerLow: dark ? const Color(0xFF121826) : Colors.white,
-        surfaceContainer: dark ? const Color(0xFF101521) : Colors.white,
+        // Neutral greys with a hint of warmth, not navy.
+        surface: dark ? const Color(0xFF0A0B0E) : const Color(0xFFF5F5F7),
+        surfaceContainerLowest: dark ? const Color(0xFF15171C) : Colors.white,
+        surfaceContainerLow: dark ? const Color(0xFF15171C) : Colors.white,
+        surfaceContainer: dark ? const Color(0xFF181B21) : Colors.white,
         surfaceContainerHigh: dark
-            ? const Color(0xFF1A2232)
-            : const Color(0xFFEEF0F4),
+            ? const Color(0xFF20232B)
+            : const Color(0xFFEBEBEF),
         surfaceContainerHighest: dark
-            ? const Color(0xFF222B3D)
-            : const Color(0xFFE6E9EF),
-        onSurface: dark ? const Color(0xFFE8ECF3) : const Color(0xFF0F172A),
+            ? const Color(0xFF292D36)
+            : const Color(0xFFE2E3E8),
+        onSurface: dark ? const Color(0xFFF1F2F5) : const Color(0xFF111318),
         onSurfaceVariant: dark
-            ? const Color(0xFF8E9AB0)
-            : const Color(0xFF667085),
-        outline: dark ? const Color(0xFF3A4458) : const Color(0xFFCBD2DC),
+            ? const Color(0xFF9096A3)
+            : const Color(0xFF6B7080),
+        outline: dark ? const Color(0xFF3A3F4B) : const Color(0xFFCDD0D8),
         outlineVariant: dark
-            ? const Color(0xFF1C2433)
-            : const Color(0xFFE6E9EF),
+            ? const Color(0xFF23262E)
+            : const Color(0xFFE6E7EC),
       );
 
   final base = ThemeData(
@@ -155,6 +158,20 @@ ThemeData dahabyTheme(Brightness brightness) {
       );
 
   return base.copyWith(
+    // Feels like a phone app, not a web page: iOS-style page slides,
+    // a soft press highlight instead of ink ripples.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: CupertinoPageTransitionsBuilder(),
+      },
+    ),
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: scheme.onSurface.withValues(alpha: 0.05),
     appBarTheme: AppBarTheme(
       backgroundColor: scheme.surface,
       surfaceTintColor: Colors.transparent,
@@ -264,4 +281,29 @@ ThemeData dahabyTheme(Brightness brightness) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
   );
+}
+
+/// Scrolling like a phone: bounce at the ends, no scrollbars, and drag with
+/// a mouse or trackpad too (for the web build).
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => child;
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+  };
 }
