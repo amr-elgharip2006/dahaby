@@ -16,6 +16,10 @@ const scrypt = promisify(scryptCallback);
 export const SESSION_DAYS = 90;
 export const MIN_PASSWORD = 8;
 
+/** Cartoon avatars the app can draw: c0 .. c11. */
+export const AVATAR_COUNT = 12;
+const MAX_PHOTO_BYTES = 300 * 1024;
+
 /** A refused sign-up or sign-in. [code] is what the app shows a message for. */
 export class AuthError extends Error {
   constructor(status, code, message) {
@@ -71,6 +75,12 @@ export class AccountStore {
         PRIMARY KEY (user_id, day)
       );
     `);
+    // Columns added after the first release.
+    const columns = new Set(
+      this.db.prepare('PRAGMA table_info(users)').all().map((c) => c.name),
+    );
+    if (!columns.has('avatar')) this.db.exec('ALTER TABLE users ADD COLUMN avatar TEXT');
+    if (!columns.has('photo')) this.db.exec('ALTER TABLE users ADD COLUMN photo TEXT');
   }
 
   close() {
@@ -101,7 +111,7 @@ export class AccountStore {
       }
       throw e;
     }
-    return { user: this.withRole(user), token: this.startSession(user.id) };
+    return { user: this.profile(user.id), token: this.startSession(user.id) };
   }
 
   /** Checks the password and starts a new session. */
@@ -115,7 +125,7 @@ export class AccountStore {
       throw new AuthError(401, 'bad_credentials', 'wrong email or password');
     }
     if (row.disabled) throw new AuthError(403, 'disabled', 'this account is disabled');
-    return { user: this.withRole(publicUser(row)), token: this.startSession(row.id) };
+    return { user: this.profile(row.id), token: this.startSession(row.id) };
   }
 
   /** The signed-in user for a token, or null when it is unknown or expired. */
@@ -142,6 +152,66 @@ export class AccountStore {
 
   logout(token) {
     this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(String(token)));
+  }
+
+  /** Everything the app shows about the signed-in user, photo included. */
+  profile(userId) {
+    const row = this.db
+      .prepare('SELECT id, email, name, avatar, photo FROM users WHERE id = ?')
+      .get(userId);
+    if (!row) return null;
+    return { ...this.withRole(publicUser(row)), avatar: row.avatar ?? null, photo: row.photo ?? null };
+  }
+
+  /** Changes the name and/or the cartoon avatar. */
+  updateProfile(userId, { name, avatar } = {}) {
+    if (name !== undefined) {
+      const clean = typeof name === 'string' ? name.trim().slice(0, 60) : '';
+      if (!clean) throw new AuthError(400, 'bad_name', 'name is required');
+      this.db.prepare('UPDATE users SET name = ? WHERE id = ?').run(clean, userId);
+    }
+    if (avatar !== undefined) {
+      const ok = avatar === null || (typeof avatar === 'string' && /^c\d{1,2}$/.test(avatar)
+        && Number(avatar.slice(1)) < AVATAR_COUNT);
+      if (!ok) throw new AuthError(400, 'bad_avatar', 'unknown avatar');
+      this.db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(avatar, userId);
+    }
+    return this.profile(userId);
+  }
+
+  /**
+   * Sets the profile photo from base64 JPEG, PNG or WebP bytes (the app
+   * sends a small square), or removes it with null.
+   */
+  setPhoto(userId, base64) {
+    if (base64 === null) {
+      this.db.prepare('UPDATE users SET photo = NULL WHERE id = ?').run(userId);
+      return this.profile(userId);
+    }
+    const bytes = typeof base64 === 'string' ? Buffer.from(base64, 'base64') : Buffer.alloc(0);
+    if (bytes.length === 0 || bytes.length > MAX_PHOTO_BYTES || !isImage(bytes)) {
+      throw new AuthError(400, 'bad_photo', 'the photo must be a JPEG, PNG or WebP under 300 KB');
+    }
+    this.db.prepare('UPDATE users SET photo = ? WHERE id = ?').run(bytes.toString('base64'), userId);
+    return this.profile(userId);
+  }
+
+  /**
+   * Changes the password after checking the current one, and signs out
+   * every other session. [keepToken] stays signed in.
+   */
+  async changePassword(userId, { current, next }, keepToken) {
+    const row = this.db.prepare('SELECT password FROM users WHERE id = ?').get(userId);
+    if (!row || !(await verifyPassword(String(current ?? ''), row.password))) {
+      throw new AuthError(401, 'wrong_password', 'the current password is wrong');
+    }
+    if (typeof next !== 'string' || next.length < MIN_PASSWORD || next.length > 200) {
+      throw new AuthError(400, 'weak_password', `password needs at least ${MIN_PASSWORD} characters`);
+    }
+    this.db.prepare('UPDATE users SET password = ? WHERE id = ?').run(await hashPassword(next), userId);
+    this.db
+      .prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?')
+      .run(userId, hashToken(String(keepToken ?? '')));
   }
 
   /** Deletes the account, its sessions and its portfolio. */
@@ -221,7 +291,7 @@ export class AccountStore {
     const like = `%${String(q).trim().toLowerCase()}%`;
     const rows = this.db
       .prepare(
-        `SELECT u.id, u.email, u.name, u.created_at, u.last_seen_at, u.disabled,
+        `SELECT u.id, u.email, u.name, u.created_at, u.last_seen_at, u.disabled, u.avatar,
            COALESCE(json_array_length(p.holdings), 0) AS holdings,
            COALESCE((SELECT SUM(assistant) FROM usage WHERE user_id = u.id), 0) AS questions
          FROM users u LEFT JOIN portfolios p ON p.user_id = u.id
@@ -237,6 +307,7 @@ export class AccountStore {
       lastSeenAt: r.last_seen_at,
       disabled: r.disabled === 1,
       isAdmin: this.adminEmails.has(r.email),
+      avatar: r.avatar ?? null,
       holdings: r.holdings,
       questions: r.questions,
     }));
@@ -286,6 +357,13 @@ async function verifyPassword(password, stored) {
   const expected = Buffer.from(keyHex, 'hex');
   const actual = await scrypt(password, Buffer.from(saltHex, 'hex'), expected.length);
   return timingSafeEqual(actual, expected);
+}
+
+function isImage(b) {
+  const jpeg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+  const png = b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const webp = b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP';
+  return jpeg || png || webp;
 }
 
 const DUMMY_HASH = `scrypt$${'0'.repeat(32)}$${'0'.repeat(KEY_LENGTH * 2)}`;
