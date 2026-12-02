@@ -43,16 +43,20 @@ npm test
 | `GET /prices` | آخر أسعار: لكل أصل `buy` (تدفع كام لو اشتريت) و`sell` (تاخد كام لو بعت) و`ref` (العالمي أو الرسمي) و`prev` (قفل امبارح) |
 | `GET /history?asset=gold21&days=30` | تاريخ يومي لأصل |
 | `GET /spark?days=30` | قيمة كل الأصول يوم بيوم، للرسومات الصغيرة في قايمة السوق |
+| `GET /history/long?asset=USD` | سعر رسمي أو عالمي كل أسبوع من مارس 2024، من أرشيف fawazahmed0/currency-api ومحفوظ في `data/long-history.json` |
 | `WS /ws` | نفس `/prices`، بيوصل أول ما سعر يتغير |
 | `POST /auth/register` | `{name, email, password}` ← `{user, token}` |
 | `POST /auth/login` | `{email, password}` ← `{user, token}` |
 | `POST /auth/logout` | بيقفل الـ token ده |
-| `GET /me` · `DELETE /me` | الحساب الحالي، ومسحه هو ومحفظته |
+| `GET /me` · `PATCH /me` · `DELETE /me` | الحساب الحالي، تغيير الاسم أو الصورة الكرتونية `{name, avatar}`، ومسحه هو ومحفظته |
+| `PUT /me/photo` · `DELETE /me/photo` | صورة البروفايل `{data}` بـ base64 (JPEG/PNG/WebP، أقل من 300KB) |
+| `POST /me/password` | `{current, next}`، وبيخرّج باقي الأجهزة |
 | `GET /portfolio` · `PUT /portfolio` | محفظة المستخدم على السيرفر `{holdings}` |
 | `GET /admin` | لوحة الأدمن (صفحة ويب) |
 | `GET /api/admin/overview` · `/api/admin/users` | أرقام اللوحة والمستخدمين (أدمن بس) |
-| `POST /ai/agent` | `{messages, portfolio}` ← `{text, actions}` |
-| `POST /ai/summary` | `{portfolio}` ← ملخص للسوق والمحفظة |
+| `POST /ai/agent` | `{messages, portfolio, lang}` ← `{text, actions, steps}`؛ `lang: "en"` يخلي الرد إنجليزي |
+| `POST /ai/summary` | `{portfolio, lang}` ← ملخص للسوق والمحفظة |
+| `POST /ai/analysis` | `{portfolio, lang}` ← نقطة التعادل لكل أصل وسيناريوهات ±5% و±10%، من غير توقعات ولا نصايح |
 
 ### المساعد (agent)
 
