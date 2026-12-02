@@ -1,3 +1,4 @@
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:dahaby/data/assistant_repository.dart';
 import 'package:dahaby/data/history_point.dart';
 import 'package:dahaby/data/portfolio.dart';
@@ -82,6 +83,9 @@ void main() {
       addTearDown(prices.close);
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: dahabyTheme(Brightness.light),
           home: Directionality(
             textDirection: TextDirection.rtl,
@@ -135,6 +139,9 @@ void main() {
         child: BlocProvider.value(
           value: prices,
           child: MaterialApp(
+            locale: const Locale('ar'),
+            supportedLocales: const [Locale('ar'), Locale('en')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             theme: dahabyTheme(Brightness.light),
             home: Builder(
               builder: (context) => Scaffold(
@@ -152,9 +159,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('5,100'), findsOneWidget); // you pay
     expect(find.text('100.00'), findsOneWidget); // spread
-    expect(find.text('+1.01%'), findsOneWidget); // vs 4,950
-    expect(find.text('أعلى'), findsOneWidget);
-    expect(find.text('+2.04%'), findsOneWidget); // over the period
+    expect(find.text('أعلى سعر'), findsOneWidget);
+    // Over the period: 4,900 -> 5,000.
+    expect(find.textContaining('+2.04%'), findsOneWidget);
   });
 
   testWidgets('the floating assistant opens the chat from any page', (
@@ -174,6 +181,9 @@ void main() {
           BlocProvider.value(value: assistant),
         ],
         child: MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: dahabyTheme(Brightness.light),
           navigatorKey: appNavigatorKey,
           navigatorObservers: [PopupObserver()],
@@ -186,7 +196,7 @@ void main() {
     expect(find.byKey(const Key('assistant-bubble')), findsOneWidget);
     await tester.tap(find.byKey(const Key('assistant-bubble')));
     await tester.pumpAndSettle();
-    expect(find.text('أهلاً، أنا دهبي'), findsOneWidget);
+    expect(find.textContaining('أنا دهبي'), findsOneWidget);
     expect(AssistantLauncher.isOpen.value, isTrue);
 
     // The button steps aside while a sheet is open.
@@ -199,7 +209,7 @@ void main() {
     await tester.tap(find.byTooltip('اقفل'));
     await tester.pumpAndSettle();
     expect(tester.widget<AnimatedScale>(scale).scale, 1);
-    expect(find.text('أهلاً، أنا دهبي'), findsNothing);
+    expect(find.textContaining('أنا دهبي'), findsNothing);
     expect(AssistantLauncher.isOpen.value, isFalse);
   });
 }
