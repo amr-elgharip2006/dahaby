@@ -86,6 +86,39 @@ test('sign up, keep a portfolio on the server, sign out', async () => {
   assert.equal(ask.status, 200);
   assert.equal(seen.at(-1)[0].assetId, 'gold21');
 
+  // A cartoon avatar and a photo.
+  assert.equal((await call('PATCH', '/me', { token, body: { avatar: 'c3' } })).json.user.avatar, 'c3');
+  assert.equal((await call('PATCH', '/me', { token, body: { avatar: 'c99' } })).json.code, 'bad_avatar');
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]).toString('base64');
+  const withPhoto = await call('PUT', '/me/photo', { token, body: { data: png } });
+  assert.equal(withPhoto.json.user.photo, png);
+  assert.equal((await call('PUT', '/me/photo', { token, body: { data: 'aGVsbG8=' } })).json.code, 'bad_photo');
+  const big = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(320 * 1024)]).toString('base64');
+  assert.equal((await call('PUT', '/me/photo', { token, body: { data: big } })).json.code, 'bad_photo');
+  assert.equal((await call('GET', '/me', { token })).json.user.photo, png);
+  assert.equal((await call('DELETE', '/me/photo', { token })).json.user.photo, null);
+
+  // Rename, and change the password: other sessions are signed out.
+  const renamed = await call('PATCH', '/me', { token, body: { name: '  عمرو أحمد ' } });
+  assert.equal(renamed.json.user.name, 'عمرو أحمد');
+  assert.equal((await call('PATCH', '/me', { token, body: { name: ' ' } })).json.code, 'bad_name');
+  const other = (await call('POST', '/auth/login', {
+    body: { email: 'amr@example.com', password: 'gold-2026' },
+  })).json.token;
+  assert.equal((await call('POST', '/me/password', {
+    token,
+    body: { current: 'nope-nope', next: 'silver-2026' },
+  })).json.code, 'wrong_password');
+  assert.equal((await call('POST', '/me/password', {
+    token,
+    body: { current: 'gold-2026', next: 'silver-2026' },
+  })).status, 204);
+  assert.equal((await call('GET', '/me', { token: other })).status, 401);
+  assert.equal((await call('GET', '/me', { token })).status, 200);
+  assert.equal((await call('POST', '/auth/login', {
+    body: { email: 'amr@example.com', password: 'silver-2026' },
+  })).status, 200);
+
   assert.equal((await call('POST', '/auth/logout', { token })).status, 204);
   assert.equal((await call('GET', '/portfolio', { token })).status, 401);
 });

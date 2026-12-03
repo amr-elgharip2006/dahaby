@@ -109,3 +109,23 @@ test('validates the conversation', () => {
     assert.throws(() => parseMessages(bad), AgentError);
   }
 });
+
+test('analysis answers in English and reads break-even points', async () => {
+  const { agent, fetch } = agentWith([
+    message([toolUse('t1', 'get_breakeven', {})], 'tool_use'),
+    message([{ type: 'text', text: 'Your gold is 5% below cost.' }]),
+  ]);
+  const result = await agent.analysis({
+    portfolio: parsePortfolio([{ id: 'g', assetId: 'gold21', quantity: 10, buyPriceEgp: 5300 }]),
+    lang: 'en',
+  });
+  assert.equal(result.text, 'Your gold is 5% below cost.');
+  assert.deepEqual(result.steps, ['get_breakeven']);
+  const first = fetch.requests[0].body;
+  const system = JSON.stringify(first.system);
+  assert.match(system, /answer in clear, simple English/);
+  // The tool result went back to the model in the second request.
+  const toolResult = JSON.stringify(fetch.requests[1].body.messages);
+  assert.match(toolResult, /breakEvenMovePct/);
+  assert.match(toolResult, /scenarios/);
+});
