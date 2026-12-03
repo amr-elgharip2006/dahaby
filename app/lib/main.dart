@@ -16,6 +16,7 @@ import 'logic/portfolio_cubit.dart';
 import 'logic/prices_cubit.dart';
 import 'logic/settings_cubit.dart';
 import 'logic/spark_cubit.dart';
+import 'ui/app_frame.dart';
 import 'ui/assistant_panel.dart';
 import 'ui/auth_screen.dart';
 import 'ui/home_shell.dart';
@@ -95,14 +96,16 @@ class DahabyApp extends StatelessWidget {
             darkTheme: dahabyTheme(Brightness.dark),
             themeMode: themeMode,
             // The assistant floats above every page.
-            builder: (context, child) => Stack(
-              children: [
-                child!,
-                if (context.select(
-                  (AuthCubit c) => c.state.status == AuthStatus.signedIn,
-                ))
-                  const AssistantBubble(),
-              ],
+            builder: (context, child) => AppFrame(
+              child: Stack(
+                children: [
+                  child!,
+                  if (context.select(
+                    (AuthCubit c) => c.state.status == AuthStatus.signedIn,
+                  ))
+                    const AssistantBubble(),
+                ],
+              ),
             ),
             home: const AuthGate(),
           ),
