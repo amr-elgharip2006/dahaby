@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodTool } from '@anthropic-ai/sdk/helpers/beta/zod';
 import * as z from 'zod';
 
-import { ASSETS, ASSET_BY_ID, ASSET_IDS, round2 } from './assets.js';
+import { ASSETS, ASSET_BY_ID, ASSET_IDS, round2, unitValue } from './assets.js';
 import { valuePortfolio } from './portfolio.js';
 
 /** Thrown when the assistant cannot answer; [status] goes back to the app. */
@@ -25,6 +25,7 @@ export const SYSTEM_PROMPT = `أنت "دهبي"، مساعد داخل تطبيق
 - get_prices: الأسعار الحالية بالجنيه. لكل أصل: buy = اللي المستخدم يدفعه لو اشترى، sell = اللي التاجر أو البنك يدفعه لو باع، ref = السعر العالمي أو الرسمي.
 - get_price_history: حركة سعر أصل في الأيام اللي فاتت، مع ملخص جاهز للتغيير.
 - get_portfolio: محفظة المستخدم متقيّمة بأسعار النهارده، بالمكسب والخسارة.
+- get_breakeven: لكل أصل في المحفظة: سعر التعادل، والحركة المطلوبة عشان يرجع لرأس ماله، وأعلى وأقل سعر في 30 و90 يوم، وسيناريوهات ±5% و±10%.
 - convert: تحويل مبلغ من أصل لأصل أو من وإلى الجنيه.
 - propose_add_holding و propose_update_holding و propose_remove_holding: لتعديل المحفظة.
 
@@ -42,6 +43,16 @@ export const SYSTEM_PROMPT = `أنت "دهبي"، مساعد داخل تطبيق
 - عربي مصري بسيط وواضح، من غير تكلّف.
 - إجابات قصيرة: فقرة أو اتنين. الأرقام بالجنيه المصري مقرّبة لأقرب جنيه، إلا أسعار العملات بقرشين.
 - نص عادي من غير Markdown ولا جداول ولا نجوم، لأن التطبيق بيعرض النص زي ما هو.`;
+
+const ENGLISH_NOTE = `
+
+The user chose English: answer in clear, simple English. Every rule above still applies.`;
+
+const ANALYSIS_PROMPT = `حلل محفظتي. استخدم get_breakeven و get_price_history. قولّي:
+- كل أصل عندي: كسبان ولا خسران دلوقتي، وبكام.
+- الأصل الخسران: السعر لازم يوصل كام عشان أرجع لرأس مالي، يعني يتحرك قد ايه %، وهل السعر اتحرك الحركة دي قبل كده في الفترة اللي فاتت.
+- سيناريوهات: لو السعر طلع أو نزل 5% أو 10% محفظتي هتبقى كام.
+ده تحليل للأرقام مش توقع: ما تقولش السعر هيطلع أو هينزل، وما تنصحنيش أشتري أو أبيع.`;
 
 const SUMMARY_PROMPT =
   'اكتب لي ملخص قصير لحركة الذهب والدولار في آخر أسبوع، وحالة محفظتي النهارده.';
@@ -99,11 +110,16 @@ export class DahabyAgent {
     this.log = log;
   }
 
-  summary({ portfolio }) {
-    return this.run({ messages: [{ role: 'user', content: SUMMARY_PROMPT }], portfolio });
+  summary({ portfolio, lang }) {
+    return this.run({ messages: [{ role: 'user', content: SUMMARY_PROMPT }], portfolio, lang });
   }
 
-  async run({ messages, portfolio }) {
+  /** Break-even points, past ranges and what-if scenarios for the portfolio. */
+  analysis({ portfolio, lang }) {
+    return this.run({ messages: [{ role: 'user', content: ANALYSIS_PROMPT }], portfolio, lang });
+  }
+
+  async run({ messages, portfolio, lang = 'ar' }) {
     const actions = [];
     // Which tools the agent used, in order, so the app can show its steps.
     const steps = [];
@@ -123,7 +139,7 @@ export class DahabyAgent {
         max_tokens: 16000,
         max_iterations: this.maxIterations,
         thread: false,
-        system: SYSTEM_PROMPT,
+        system: lang === 'en' ? SYSTEM_PROMPT + ENGLISH_NOTE : SYSTEM_PROMPT,
         tools,
         messages,
         thinking: { type: 'adaptive' },
@@ -258,6 +274,47 @@ export class DahabyAgent {
         }),
     });
 
+    const getBreakeven = betaZodTool({
+      name: 'get_breakeven',
+      description:
+        "For each holding with a known buy price: the price per unit it was bought at, today's sell price, the move needed to break even (in %), the highest and lowest prices of the last 30 and 90 days, and the holding's value if the price moves -10%, -5%, +5% or +10%. These are scenarios, not forecasts.",
+      inputSchema: z.object({}),
+      run: () => {
+        const range = (id, days) => {
+          const ps = (this.history?.points(id, days) ?? [])
+            .map((p) => p.sell ?? p.ref)
+            .filter((v) => v != null);
+          return ps.length ? { days, min: Math.min(...ps), max: Math.max(...ps) } : null;
+        };
+        const items = portfolio.map((h) => {
+          const asset = ASSET_BY_ID.get(h.assetId);
+          const unit = unitValue(quote(h.assetId));
+          const out = {
+            id: h.id,
+            assetId: h.assetId,
+            name: asset.nameAr,
+            quantity: h.quantity,
+            buyPricePerUnit: h.buyPriceEgp,
+            sellPriceNow: unit,
+            ranges: [range(h.assetId, 30), range(h.assetId, 90)].filter(Boolean),
+          };
+          if (unit == null) return out;
+          out.valueNow = round2(unit * h.quantity);
+          out.scenarios = [-10, -5, 5, 10].map((pct) => ({
+            movePct: pct,
+            value: round2(unit * (1 + pct / 100) * h.quantity),
+          }));
+          if (h.buyPriceEgp != null && h.buyPriceEgp > 0) {
+            out.profitNow = round2((unit - h.buyPriceEgp) * h.quantity);
+            out.breakEvenMovePct = round2(((h.buyPriceEgp - unit) / unit) * 100);
+            out.reachedBreakEvenIn90Days = out.ranges.some((r) => r.days === 90 && r.max >= h.buyPriceEgp);
+          }
+          return out;
+        });
+        return json({ today: today(), note: 'scenarios, not forecasts', holdings: items });
+      },
+    });
+
     const convert = betaZodTool({
       name: 'convert',
       description:
@@ -354,6 +411,6 @@ export class DahabyAgent {
       },
     });
 
-    return [getPrices, getHistory, getPortfolio, convert, proposeAdd, proposeUpdate, proposeRemove];
+    return [getPrices, getHistory, getPortfolio, getBreakeven, convert, proposeAdd, proposeUpdate, proposeRemove];
   }
 }
