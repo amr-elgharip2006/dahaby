@@ -362,7 +362,7 @@ class _AnalysisCardState extends State<_AnalysisCard> {
           children: [
             Row(
               children: [
-                const AssistantOrb(size: 40),
+                const AssistantMascot(size: 40),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
