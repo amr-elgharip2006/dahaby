@@ -17,6 +17,7 @@ import { RateLimiter } from './rate-limiter.js';
 export function buildApp({
   prices,
   history,
+  longHistory = null,
   accounts = null,
   agent = null,
   appKey = null,
@@ -32,11 +33,16 @@ export function buildApp({
   // caller's address (from X-Forwarded-For) instead of the proxy's.
   app.set('trust proxy', trustProxy);
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '64kb' }));
+  // Profile photos are the one bigger body; everything else stays small.
+  const smallJson = express.json({ limit: '64kb' });
+  const photoJson = express.json({ limit: '450kb' });
+  app.use((req, res, next) =>
+    (req.path === '/me/photo' ? photoJson : smallJson)(req, res, next),
+  );
   app.use((req, res, next) => {
     res.set({
       'access-control-allow-origin': '*',
-      'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
       'access-control-allow-headers': 'content-type, x-app-key, authorization',
     });
     if (req.method === 'OPTIONS') return res.sendStatus(204);
@@ -63,6 +69,7 @@ export function buildApp({
     next();
   };
 
+  const langOf = (b) => (b.lang === 'en' ? 'en' : 'ar');
   const body = (req) => (req.body && typeof req.body === 'object' ? req.body : {});
   const authRoute = (handler) => async (req, res) => {
     if (!accounts) return fail(res, 404, 'accounts are not enabled');
@@ -95,7 +102,42 @@ export function buildApp({
     accounts.logout(req.token);
     res.sendStatus(204);
   });
-  app.get('/me', signedIn, (req, res) => res.json({ user: req.user }));
+  app.get('/me', signedIn, (req, res) => res.json({ user: accounts.profile(req.user.id) }));
+  const guard = (handler) => async (req, res) => {
+    try {
+      await handler(req, res);
+    } catch (e) {
+      if (e instanceof AuthError) return fail(res, e.status, e.message, e.code);
+      throw e;
+    }
+  };
+  app.patch(
+    '/me',
+    signedIn,
+    guard((req, res) => {
+      const { name, avatar } = body(req);
+      res.json({ user: accounts.updateProfile(req.user.id, { name, avatar }) });
+    }),
+  );
+  app.put(
+    '/me/photo',
+    signedIn,
+    guard((req, res) => res.json({ user: accounts.setPhoto(req.user.id, body(req).data ?? '') })),
+  );
+  app.delete('/me/photo', signedIn, (req, res) =>
+    res.json({ user: accounts.setPhoto(req.user.id, null) }),
+  );
+  app.post(
+    '/me/password',
+    signedIn,
+    guard(async (req, res) => {
+      if (!authLimit.allow(`pw:${req.user.id}`)) {
+        return fail(res, 429, 'too many attempts, try again later', 'too_many');
+      }
+      await accounts.changePassword(req.user.id, body(req), req.token);
+      res.sendStatus(204);
+    }),
+  );
   app.delete('/me', signedIn, (req, res) => {
     accounts.deleteUser(req.user.id);
     res.sendStatus(204);
@@ -189,6 +231,16 @@ export function buildApp({
     res.json({ days, assets: history.spark(ASSETS.map((a) => a.id), days) });
   });
 
+  // Weekly official/world prices since March 2024, for the market history page.
+  app.get('/history/long', async (req, res) => {
+    const id = String(req.query.asset ?? '');
+    if (!ASSETS.some((a) => a.id === id)) return fail(res, 400, 'unknown asset');
+    if (!longHistory) return res.json({ asset: id, points: [] });
+    await longHistory.load();
+    if (longHistory.series(id).length === 0) await longHistory.refresh();
+    res.json({ asset: id, basis: 'official or world price', points: longHistory.series(id) });
+  });
+
   // With accounts on, only signed-in users can use the assistant, and the
   // limit counts per user. Their saved portfolio is used unless the app sends
   // a newer one with the question.
@@ -218,9 +270,12 @@ export function buildApp({
 
   app.post(
     '/ai/agent',
-    assistant((body, portfolio) => agent.run({ messages: parseMessages(body.messages), portfolio })),
+    assistant((body, portfolio) =>
+      agent.run({ messages: parseMessages(body.messages), portfolio, lang: langOf(body) }),
+    ),
   );
-  app.post('/ai/summary', assistant((_body, portfolio) => agent.summary({ portfolio })));
+  app.post('/ai/summary', assistant((body, portfolio) => agent.summary({ portfolio, lang: langOf(body) })));
+  app.post('/ai/analysis', assistant((body, portfolio) => agent.analysis({ portfolio, lang: langOf(body) })));
 
   app.use((_req, res) => fail(res, 404, 'not found'));
   // Express needs all four arguments to treat this as the error handler.
