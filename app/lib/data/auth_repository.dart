@@ -16,6 +16,7 @@ class User extends Equatable {
     this.isAdmin = false,
     this.avatar,
     this.photo,
+    this.gender,
   });
 
   final String id;
@@ -23,8 +24,11 @@ class User extends Equatable {
   final String name;
   final bool isAdmin;
 
-  /// The chosen cartoon (c0..c11), or null for the default one.
+  /// The chosen 3D face (c0..c17), or null for the default one.
   final String? avatar;
+
+  /// 'm' or 'f', given at sign-up so the default face fits. Null if unknown.
+  final String? gender;
 
   /// The profile photo, when the user set one.
   final Uint8List? photo;
@@ -34,6 +38,7 @@ class User extends Equatable {
     final id = json['id'], email = json['email'], name = json['name'];
     if (id is! String || email is! String || name is! String) return null;
     final avatar = json['avatar'], photo = json['photo'];
+    final gender = json['gender'];
     Uint8List? bytes;
     if (photo is String && photo.isNotEmpty) {
       try {
@@ -49,11 +54,12 @@ class User extends Equatable {
       isAdmin: json['isAdmin'] == true,
       avatar: avatar is String ? avatar : null,
       photo: bytes,
+      gender: gender == 'm' || gender == 'f' ? gender as String : null,
     );
   }
 
   @override
-  List<Object?> get props => [id, email, name, isAdmin, avatar, photo];
+  List<Object?> get props => [id, email, name, isAdmin, avatar, photo, gender];
 }
 
 /// A refused sign-in or sign-up, with the message to show.
@@ -78,10 +84,12 @@ class AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? gender,
   }) => _signIn('/auth/register', {
     'name': name,
     'email': email,
     'password': password,
+    'gender': ?gender,
   });
 
   Future<User> login({required String email, required String password}) =>
@@ -113,6 +121,9 @@ class AuthRepository {
   }
 
   Future<User> rename(String name) => _profile('PATCH', '/me', {'name': name});
+
+  Future<User> setGender(String gender) =>
+      _profile('PATCH', '/me', {'gender': gender});
 
   Future<User> setAvatar(String avatar) =>
       _profile('PATCH', '/me', {'avatar': avatar});
@@ -210,6 +221,7 @@ class AuthRepository {
         'الصورة لازم تكون JPEG أو PNG وأصغر من 300KB.',
         'The photo must be a JPEG or PNG under 300 KB.',
       ),
+      'bad_gender' => AppLang.t('اختار راجل أو ست.', 'Choose man or woman.'),
       'bad_avatar' => AppLang.t(
         'الصورة دي مش موجودة.',
         'That picture does not exist.',
