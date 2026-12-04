@@ -52,9 +52,31 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> login(String email, String password) =>
       _attempt(() => _repository.login(email: email, password: password));
 
-  Future<void> register(String name, String email, String password) => _attempt(
-    () => _repository.register(name: name, email: email, password: password),
-  );
+  /// Creates the account; with [photo], uploads it right after. A photo the
+  /// server refuses does not stop the sign-up.
+  Future<void> register(
+    String name,
+    String email,
+    String password, {
+    String? gender,
+    Uint8List? photo,
+  }) => _attempt(() async {
+    final user = await _repository.register(
+      name: name,
+      email: email,
+      password: password,
+      gender: gender,
+    );
+    if (photo == null) return user;
+    try {
+      return await _repository.setPhoto(photo);
+    } on AuthException {
+      return user;
+    }
+  });
+
+  Future<String?> setGender(String gender) =>
+      _update(() => _repository.setGender(gender));
 
   Future<void> logout() async {
     await _repository.logout();
