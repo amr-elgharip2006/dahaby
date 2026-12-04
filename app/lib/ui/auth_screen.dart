@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../logic/auth_cubit.dart';
@@ -25,6 +28,22 @@ class _AuthScreenState extends State<AuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
 
+  /// Sign-up only: 'm' or 'f' (picks a fitting 3D face) and an optional photo.
+  String? _gender;
+  Uint8List? _photo;
+
+  Future<void> _pickPhoto() async {
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 320,
+      maxHeight: 320,
+      imageQuality: 82,
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (mounted) setState(() => _photo = bytes);
+  }
+
   @override
   void dispose() {
     _name.dispose();
@@ -38,7 +57,13 @@ class _AuthScreenState extends State<AuthScreen> {
     FocusScope.of(context).unfocus();
     final auth = context.read<AuthCubit>();
     if (_register) {
-      auth.register(_name.text.trim(), _email.text.trim(), _password.text);
+      auth.register(
+        _name.text.trim(),
+        _email.text.trim(),
+        _password.text,
+        gender: _gender,
+        photo: _photo,
+      );
     } else {
       auth.login(_email.text.trim(), _password.text);
     }
@@ -126,30 +151,51 @@ class _AuthScreenState extends State<AuthScreen> {
                                                 padding: const EdgeInsets.only(
                                                   bottom: 12,
                                                 ),
-                                                child: TextFormField(
-                                                  key: const Key('auth-name'),
-                                                  controller: _name,
-                                                  textInputAction:
-                                                      TextInputAction.next,
-                                                  autofillHints: const [
-                                                    AutofillHints.name,
+                                                child: Column(
+                                                  children: [
+                                                    _ProfileStart(
+                                                      gender: _gender,
+                                                      photo: _photo,
+                                                      onGender: (g) => setState(
+                                                        () => _gender = g,
+                                                      ),
+                                                      onPhoto: _pickPhoto,
+                                                    ),
+                                                    const SizedBox(height: 12),
+                                                    TextFormField(
+                                                      key: const Key(
+                                                        'auth-name',
+                                                      ),
+                                                      controller: _name,
+                                                      textInputAction:
+                                                          TextInputAction.next,
+                                                      autofillHints: const [
+                                                        AutofillHints.name,
+                                                      ],
+                                                      decoration:
+                                                          InputDecoration(
+                                                            labelText: context
+                                                                .t(
+                                                                  'اسمك',
+                                                                  'Your name',
+                                                                ),
+                                                            prefixIcon:
+                                                                const Icon(
+                                                                  LucideIcons
+                                                                      .user,
+                                                                ),
+                                                          ),
+                                                      validator: (v) =>
+                                                          (v ?? '')
+                                                              .trim()
+                                                              .isEmpty
+                                                          ? context.t(
+                                                              'اكتب اسمك',
+                                                              'Enter your name',
+                                                            )
+                                                          : null,
+                                                    ),
                                                   ],
-                                                  decoration: InputDecoration(
-                                                    labelText: context.t(
-                                                      'اسمك',
-                                                      'Your name',
-                                                    ),
-                                                    prefixIcon: const Icon(
-                                                      LucideIcons.user,
-                                                    ),
-                                                  ),
-                                                  validator: (v) =>
-                                                      (v ?? '').trim().isEmpty
-                                                      ? context.t(
-                                                          'اكتب اسمك',
-                                                          'Enter your name',
-                                                        )
-                                                      : null,
                                                 ),
                                               )
                                             : const SizedBox(
@@ -496,6 +542,93 @@ class _LanguageButton extends StatelessWidget {
       onPressed: () => cubit.set(en ? 'ar' : 'en'),
       icon: const Icon(LucideIcons.globe, size: 18),
       label: Text(en ? 'العربية' : 'English'),
+    );
+  }
+}
+
+/// Sign-up: a photo (optional) and man or woman, so the account starts with
+/// a face that looks like its owner.
+class _ProfileStart extends StatelessWidget {
+  const _ProfileStart({
+    required this.gender,
+    required this.photo,
+    required this.onGender,
+    required this.onPhoto,
+  });
+
+  final String? gender;
+  final Uint8List? photo;
+  final ValueChanged<String> onGender;
+  final VoidCallback onPhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final bytes = photo;
+    return Row(
+      children: [
+        GestureDetector(
+          key: const Key('auth-photo'),
+          onTap: onPhoto,
+          child: Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: 0.08),
+              border: Border.all(
+                color: Brand.gold.withValues(alpha: 0.7),
+                width: 2,
+              ),
+              image: bytes == null
+                  ? null
+                  : DecorationImage(
+                      image: MemoryImage(bytes),
+                      fit: BoxFit.cover,
+                    ),
+            ),
+            child: bytes == null
+                ? const Icon(LucideIcons.camera, color: Brand.gold)
+                : null,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                bytes == null
+                    ? context.t(
+                        'حط صورتك (اختياري)',
+                        'Add your photo (optional)',
+                      )
+                    : context.t('صورة حلوة!', 'Nice photo!'),
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  for (final (value, ar, en) in const [
+                    ('m', 'راجل', 'Man'),
+                    ('f', 'ست', 'Woman'),
+                  ]) ...[
+                    ChoiceChip(
+                      key: Key('auth-gender-$value'),
+                      label: Text(context.t(ar, en)),
+                      selected: gender == value,
+                      showCheckmark: false,
+                      selectedColor: Brand.gold.withValues(alpha: 0.3),
+                      onSelected: (_) => onGender(value),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
