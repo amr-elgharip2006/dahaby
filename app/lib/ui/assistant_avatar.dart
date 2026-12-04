@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// "دهبي", the assistant: a friendly 3D robot (Fluent Emoji, MIT licence)
-/// that floats gently on a soft gold glow. While it is [thinking] it bobs
-/// faster and a gold ring spins round it.
+/// "ليلى", the assistant: her portrait in a circle with a thin gold edge.
+/// She breathes gently; while she is [thinking] she sways a little and a
+/// gold ring spins round her.
 class AssistantMascot extends StatefulWidget {
   const AssistantMascot({super.key, this.size = 40, this.thinking = false});
 
@@ -41,10 +41,11 @@ class _AssistantMascotState extends State<AssistantMascot>
   @override
   Widget build(BuildContext context) {
     final size = widget.size;
-    final robot = Image.asset(
-      'assets/assistant/robot.png',
-      width: size * 0.74,
-      height: size * 0.74,
+    final layla = Image.asset(
+      'assets/assistant/layla.jpg',
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
       filterQuality: FilterQuality.medium,
       gaplessPlayback: true,
     );
@@ -53,12 +54,12 @@ class _AssistantMascotState extends State<AssistantMascot>
         dimension: size,
         child: AnimatedBuilder(
           animation: _clock,
-          child: robot,
+          child: layla,
           builder: (context, child) {
             final t = _clock.value * 2 * math.pi;
             final speed = widget.thinking ? 4 : 1;
-            final bob = math.sin(t * speed * 2) * size * 0.035;
-            final tilt = math.sin(t * speed) * 0.05;
+            final breathe = 1 + math.sin(t * speed * 2) * 0.015;
+            final tilt = math.sin(t * speed) * (widget.thinking ? 0.04 : 0.0);
             return Stack(
               alignment: Alignment.center,
               children: [
@@ -79,9 +80,22 @@ class _AssistantMascotState extends State<AssistantMascot>
                     size: Size.square(size),
                     painter: _RingPainter(turn: _clock.value * 3),
                   ),
-                Transform.translate(
-                  offset: Offset(0, bob),
-                  child: Transform.rotate(angle: tilt, child: child),
+                ClipOval(
+                  child: SizedBox.square(
+                    dimension: size * (widget.thinking ? 0.84 : 0.92),
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Transform.rotate(
+                        angle: tilt,
+                        alignment: Alignment.bottomCenter,
+                        child: Transform.scale(
+                          scale: breathe,
+                          alignment: Alignment.bottomCenter,
+                          child: child,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             );
