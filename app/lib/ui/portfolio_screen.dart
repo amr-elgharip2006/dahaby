@@ -370,8 +370,8 @@ class _AnalysisCardState extends State<_AnalysisCard> {
                     children: [
                       Text(
                         context.t(
-                          'تحليل دهبي لمحفظتك',
-                          "Dahaby's look at your portfolio",
+                          'تحليل ليلى لمحفظتك',
+                          "Layla's look at your portfolio",
                         ),
                         style: text.titleSmall?.copyWith(
                           fontWeight: FontWeight.w800,
