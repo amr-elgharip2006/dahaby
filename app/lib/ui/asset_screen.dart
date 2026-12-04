@@ -431,8 +431,8 @@ class _AssetDetailState extends State<AssetDetail> {
             icon: const Icon(LucideIcons.sparkles),
             label: Text(
               context.t(
-                'اسأل دهبي عن ${shortName(widget.assetId)}',
-                'Ask Dahaby about ${shortName(widget.assetId, en: true)}',
+                'اسأل ليلى عن ${shortName(widget.assetId)}',
+                'Ask Layla about ${shortName(widget.assetId, en: true)}',
               ),
             ),
             onPressed: () => AssistantLauncher.open(
