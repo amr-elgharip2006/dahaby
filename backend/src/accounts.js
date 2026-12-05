@@ -16,8 +16,17 @@ const scrypt = promisify(scryptCallback);
 export const SESSION_DAYS = 90;
 export const MIN_PASSWORD = 8;
 
-/** Cartoon avatars the app can draw: c0 .. c11. */
-export const AVATAR_COUNT = 12;
+/** Faces the app ships: c0 .. c19. */
+export const AVATAR_COUNT = 20;
+
+/** Man or woman, so a new account gets a face that fits. Optional. */
+export const GENDERS = new Set(['m', 'f']);
+
+function checkGender(gender) {
+  if (gender == null) return null;
+  if (!GENDERS.has(gender)) throw new AuthError(400, 'bad_gender', 'gender is m or f');
+  return gender;
+}
 const MAX_PHOTO_BYTES = 300 * 1024;
 
 /** A refused sign-up or sign-in. [code] is what the app shows a message for. */
@@ -81,6 +90,7 @@ export class AccountStore {
     );
     if (!columns.has('avatar')) this.db.exec('ALTER TABLE users ADD COLUMN avatar TEXT');
     if (!columns.has('photo')) this.db.exec('ALTER TABLE users ADD COLUMN photo TEXT');
+    if (!columns.has('gender')) this.db.exec('ALTER TABLE users ADD COLUMN gender TEXT');
   }
 
   close() {
@@ -88,7 +98,7 @@ export class AccountStore {
   }
 
   /** Creates an account and signs it in. */
-  async register({ email, password, name }) {
+  async register({ email, password, name, gender }) {
     const cleanEmail = normalizeEmail(email);
     if (!EMAIL.test(cleanEmail) || cleanEmail.length > 200) {
       throw new AuthError(400, 'bad_email', 'email is not valid');
@@ -98,13 +108,16 @@ export class AccountStore {
     }
     const cleanName = typeof name === 'string' ? name.trim().slice(0, 60) : '';
     if (!cleanName) throw new AuthError(400, 'bad_name', 'name is required');
+    const cleanGender = checkGender(gender);
 
     const hash = await hashPassword(password);
     const user = { id: randomUUID(), email: cleanEmail, name: cleanName };
     try {
       this.db
-        .prepare('INSERT INTO users (id, email, name, password, created_at) VALUES (?, ?, ?, ?, ?)')
-        .run(user.id, user.email, user.name, hash, this.now().toISOString());
+        .prepare(
+          'INSERT INTO users (id, email, name, password, gender, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        )
+        .run(user.id, user.email, user.name, hash, cleanGender, this.now().toISOString());
     } catch (e) {
       if (String(e.message).includes('UNIQUE')) {
         throw new AuthError(409, 'email_taken', 'an account with this email already exists');
@@ -157,14 +170,17 @@ export class AccountStore {
   /** Everything the app shows about the signed-in user, photo included. */
   profile(userId) {
     const row = this.db
-      .prepare('SELECT id, email, name, avatar, photo FROM users WHERE id = ?')
+      .prepare('SELECT id, email, name, avatar, photo, gender FROM users WHERE id = ?')
       .get(userId);
     if (!row) return null;
-    return { ...this.withRole(publicUser(row)), avatar: row.avatar ?? null, photo: row.photo ?? null };
+    return { ...this.withRole(publicUser(row)), avatar: row.avatar ?? null, photo: row.photo ?? null, gender: row.gender ?? null };
   }
 
-  /** Changes the name and/or the cartoon avatar. */
-  updateProfile(userId, { name, avatar } = {}) {
+  /** Changes the name, the 3D face and/or the gender. */
+  updateProfile(userId, { name, avatar, gender } = {}) {
+    if (gender !== undefined) {
+      this.db.prepare('UPDATE users SET gender = ? WHERE id = ?').run(checkGender(gender), userId);
+    }
     if (name !== undefined) {
       const clean = typeof name === 'string' ? name.trim().slice(0, 60) : '';
       if (!clean) throw new AuthError(400, 'bad_name', 'name is required');
