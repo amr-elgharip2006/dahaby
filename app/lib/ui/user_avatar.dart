@@ -19,17 +19,38 @@ const _backgrounds = [
   [Color(0xFFE8DDF6), Color(0xFFC1A5E8)],
 ];
 
-/// How many cartoons there are to pick from.
-const cartoonCount = 12;
+/// How many faces there are to pick from.
+const cartoonCount = 20;
 
-/// The cartoon a user gets until they choose: picked from their id, so it
-/// stays the same on every device.
-int defaultCartoon(String userId) {
+/// The faces of men and of women, so a new account gets one that fits.
+/// The first of each is the portrait a new man or woman starts with.
+const maleCartoons = [18, 0, 3, 5, 8, 10, 11, 12, 13, 14];
+const femaleCartoons = [19, 1, 2, 4, 6, 7, 9, 15, 16, 17];
+
+/// Faces 18 and 19 are full portraits (a young man and a young woman), not
+/// Fluent figures, so they fill the circle.
+const _portraits = {18, 19};
+
+/// The faces in the order the picker shows them: the user's own kind first.
+List<int> cartoonsFor(String? gender) => switch (gender) {
+  'f' => [...femaleCartoons, ...maleCartoons],
+  'm' => [...maleCartoons, ...femaleCartoons],
+  _ => [for (var i = 0; i < cartoonCount; i++) i],
+};
+
+/// The face a user gets until they choose: the portrait of their gender, or,
+/// when it is unknown, a 3D figure picked from their id (so it stays the same
+/// on every device).
+int defaultCartoon(String userId, [String? gender]) {
   var h = 0;
   for (final c in userId.codeUnits) {
     h = (h * 31 + c) & 0x7fffffff;
   }
-  return h % cartoonCount;
+  return switch (gender) {
+    'f' => femaleCartoons.first,
+    'm' => maleCartoons.first,
+    _ => h % 18,
+  };
 }
 
 int cartoonOf(User user) {
@@ -38,7 +59,7 @@ int cartoonOf(User user) {
     final i = int.tryParse(chosen.substring(1));
     if (i != null && i >= 0 && i < cartoonCount) return i;
   }
-  return defaultCartoon(user.id);
+  return defaultCartoon(user.id, user.gender);
 }
 
 /// The user's picture: their photo if they set one, else their cartoon.
@@ -98,7 +119,19 @@ class CartoonAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final i = index % cartoonCount;
-    final bg = _backgrounds[i];
+    if (_portraits.contains(i)) {
+      return ClipOval(
+        child: Image.asset(
+          'assets/avatars/c$i.jpg',
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium,
+          gaplessPlayback: true,
+        ),
+      );
+    }
+    final bg = _backgrounds[i % _backgrounds.length];
     return Container(
       width: size,
       height: size,
