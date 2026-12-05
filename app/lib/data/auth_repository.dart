@@ -71,12 +71,27 @@ class AuthException implements Exception {
   String toString() => 'AuthException: $message';
 }
 
+/// The signed-in user's profile saved on the device, so the app opens
+/// signed in without internet.
+abstract class ProfileCache {
+  User? read();
+  Future<void> write(User? user);
+}
+
 /// Sign-up, sign-in and sign-out against the Dahaby backend.
 class AuthRepository {
-  AuthRepository(this._dio, this._tokens);
+  AuthRepository(this._dio, this._tokens, {this.profile});
 
   final Dio _dio;
   final TokenStore _tokens;
+
+  /// The device copy of the profile; null keeps none (the web build).
+  final ProfileCache? profile;
+
+  Future<User> _keep(User user) async {
+    await profile?.write(user);
+    return user;
+  }
 
   bool get hasToken => _tokens.read() != null;
 
@@ -101,12 +116,18 @@ class AuthRepository {
     if (!hasToken) return null;
     try {
       final res = await _dio.get<Map<String, dynamic>>('/me');
-      return User.fromJson(res.data?['user']);
+      final user = User.fromJson(res.data?['user']);
+      if (user != null) await _keep(user);
+      return user;
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
         await _tokens.write(null);
+        await profile?.write(null);
         return null;
       }
+      // Offline: the profile saved last time, if there is one.
+      final saved = e.response == null ? profile?.read() : null;
+      if (saved != null) return saved;
       throw AuthException(_messageFor(e));
     }
   }
@@ -118,6 +139,7 @@ class AuthRepository {
       // Signing out on the device is what matters.
     }
     await _tokens.write(null);
+    await profile?.write(null);
   }
 
   Future<User> rename(String name) => _profile('PATCH', '/me', {'name': name});
@@ -148,7 +170,7 @@ class AuthRepository {
             'Unexpected reply from the server.',
           ),
         );
-      return user;
+      return await _keep(user);
     } on DioException catch (e) {
       throw AuthException(_messageFor(e));
     }
@@ -173,6 +195,7 @@ class AuthRepository {
       throw AuthException(_messageFor(e));
     }
     await _tokens.write(null);
+    await profile?.write(null);
   }
 
   Future<User> _signIn(String path, Map<String, String> body) async {
@@ -189,7 +212,7 @@ class AuthRepository {
         );
       }
       await _tokens.write(token);
-      return user;
+      return await _keep(user);
     } on DioException catch (e) {
       throw AuthException(_messageFor(e));
     }
