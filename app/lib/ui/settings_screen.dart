@@ -196,7 +196,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
 
                 _Group(
-                  title: context.t('المساعد', 'Assistant'),
+                  title: context.t('ليلى (المساعدة)', 'Layla (assistant)'),
                   children: [
                     _Row(
                       icon: LucideIcons.messageSquareX,
@@ -244,8 +244,8 @@ class SettingsScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 18),
                   child: Text(
                     context.t(
-                      'دهبي بيشرح الأرقام وبس، مش نصيحة بيع أو شرا.',
-                      'Dahaby explains the numbers. It is not buy or sell advice.',
+                      'ليلى بتشرح الأرقام وبس، مش نصيحة بيع أو شرا.',
+                      'Layla explains the numbers. It is not buy or sell advice.',
                     ),
                     textAlign: TextAlign.center,
                     style: text.bodySmall?.copyWith(
@@ -422,7 +422,10 @@ class _AvatarSheetState extends State<_AvatarSheet> {
   bool _busy = false;
   String? _error;
 
-  Future<void> _run(Future<String?> Function() call) async {
+  Future<void> _run(
+    Future<String?> Function() call, {
+    bool close = true,
+  }) async {
     setState(() {
       _busy = true;
       _error = null;
@@ -433,7 +436,7 @@ class _AvatarSheetState extends State<_AvatarSheet> {
       _busy = false;
       _error = error;
     });
-    if (error == null) Navigator.pop(context);
+    if (error == null && close) Navigator.pop(context);
   }
 
   Future<void> _fromDevice() async {
@@ -470,20 +473,47 @@ class _AvatarSheetState extends State<_AvatarSheet> {
             const SizedBox(height: 4),
             Text(
               context.t(
-                'شخصية كرتونية، أو صورتك من الجهاز.',
-                'A cartoon, or a photo from your device.',
+                'صورتك الحقيقية من الجهاز، أو وش 3D شبهك.',
+                'Your real photo from your device, or a 3D face like you.',
               ),
               style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+            SegmentedButton<String>(
+              key: const Key('gender'),
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(
+                  value: 'm',
+                  label: Text(context.t('راجل', 'Man')),
+                  icon: const Icon(LucideIcons.user),
+                ),
+                ButtonSegment(
+                  value: 'f',
+                  label: Text(context.t('ست', 'Woman')),
+                  icon: const Icon(LucideIcons.userRound),
+                ),
+              ],
+              emptySelectionAllowed: true,
+              selected: {?user.gender},
+              onSelectionChanged: _busy
+                  ? null
+                  : (v) {
+                      if (v.isEmpty) return;
+                      final auth = context.read<AuthCubit>();
+                      _run(() => auth.setGender(v.first), close: false);
+                    },
+            ),
+            const SizedBox(height: 14),
             GridView.count(
-              crossAxisCount: 4,
+              crossAxisCount: 6,
               shrinkWrap: true,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
+              padding: EdgeInsets.zero,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
               physics: const NeverScrollableScrollPhysics(),
               children: [
-                for (var i = 0; i < cartoonCount; i++)
+                for (final i in cartoonsFor(user.gender))
                   GestureDetector(
                     key: Key('cartoon-$i'),
                     onTap: _busy
@@ -509,13 +539,16 @@ class _AvatarSheetState extends State<_AvatarSheet> {
                           width: 3,
                         ),
                       ),
-                      child: CartoonAvatar(index: i, size: 64),
+                      child: FittedBox(
+                        child: CartoonAvatar(index: i, size: 64),
+                      ),
                     ),
                   ),
               ],
             ),
             const SizedBox(height: 16),
-            FilledButton.tonalIcon(
+            FilledButton.icon(
+              key: const Key('photo-from-device'),
               onPressed: _busy ? null : _fromDevice,
               icon: const Icon(LucideIcons.image),
               label: Text(context.t('صورة من الجهاز', 'Photo from device')),
