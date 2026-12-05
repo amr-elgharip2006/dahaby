@@ -45,10 +45,10 @@ npm test
 | `GET /spark?days=30` | قيمة كل الأصول يوم بيوم، للرسومات الصغيرة في قايمة السوق |
 | `GET /history/long?asset=USD` | سعر رسمي أو عالمي كل أسبوع من مارس 2024، من أرشيف fawazahmed0/currency-api ومحفوظ في `data/long-history.json` |
 | `WS /ws` | نفس `/prices`، بيوصل أول ما سعر يتغير |
-| `POST /auth/register` | `{name, email, password}` ← `{user, token}` |
+| `POST /auth/register` | `{name, email, password, gender?}` ← `{user, token}`. `gender` هو `m` أو `f`، والتطبيق بيختار منه الصورة الأولى |
 | `POST /auth/login` | `{email, password}` ← `{user, token}` |
 | `POST /auth/logout` | بيقفل الـ token ده |
-| `GET /me` · `PATCH /me` · `DELETE /me` | الحساب الحالي، تغيير الاسم أو الصورة الكرتونية `{name, avatar}`، ومسحه هو ومحفظته |
+| `GET /me` · `PATCH /me` · `DELETE /me` | الحساب الحالي، تغيير الاسم أو الوش أو النوع `{name, avatar, gender}`، ومسحه هو ومحفظته |
 | `PUT /me/photo` · `DELETE /me/photo` | صورة البروفايل `{data}` بـ base64 (JPEG/PNG/WebP، أقل من 300KB) |
 | `POST /me/password` | `{current, next}`، وبيخرّج باقي الأجهزة |
 | `GET /portfolio` · `PUT /portfolio` | محفظة المستخدم على السيرفر `{holdings}` |
