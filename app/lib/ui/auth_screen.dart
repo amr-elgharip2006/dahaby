@@ -11,6 +11,7 @@ import 'glass.dart';
 import 'l10n.dart';
 import 'logo.dart';
 import 'theme.dart';
+import 'user_avatar.dart';
 
 /// Sign in or create an account. Always dark, gold light behind glass.
 class AuthScreen extends StatefulWidget {
@@ -570,26 +571,64 @@ class _ProfileStart extends StatelessWidget {
         GestureDetector(
           key: const Key('auth-photo'),
           onTap: onPhoto,
-          child: Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: 0.08),
-              border: Border.all(
-                color: Brand.gold.withValues(alpha: 0.7),
-                width: 2,
-              ),
-              image: bytes == null
-                  ? null
-                  : DecorationImage(
-                      image: MemoryImage(bytes),
-                      fit: BoxFit.cover,
+          child: SizedBox.square(
+            dimension: 68,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 68,
+                  height: 68,
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.08),
+                    border: Border.all(
+                      color: Brand.gold.withValues(alpha: 0.8),
+                      width: 2,
                     ),
+                  ),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    child: bytes != null
+                        ? ClipOval(
+                            key: const ValueKey('photo'),
+                            child: Image.memory(
+                              bytes,
+                              width: 64,
+                              height: 64,
+                              fit: BoxFit.cover,
+                            ),
+                          )
+                        : gender != null
+                        ? CartoonAvatar(
+                            key: ValueKey(gender),
+                            index: defaultCartoon('', gender),
+                            size: 64,
+                          )
+                        : const Icon(LucideIcons.camera, color: Brand.gold),
+                  ),
+                ),
+                if (bytes != null || gender != null)
+                  PositionedDirectional(
+                    end: -2,
+                    bottom: -2,
+                    child: Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Brand.gold,
+                        border: Border.all(color: Colors.black, width: 2),
+                      ),
+                      child: const Icon(
+                        LucideIcons.camera,
+                        size: 12,
+                        color: Colors.black,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            child: bytes == null
-                ? const Icon(LucideIcons.camera, color: Brand.gold)
-                : null,
           ),
         ),
         const SizedBox(width: 12),
@@ -598,12 +637,17 @@ class _ProfileStart extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                bytes == null
+                bytes != null
+                    ? context.t('صورة حلوة!', 'Nice photo!')
+                    : gender != null
                     ? context.t(
-                        'حط صورتك (اختياري)',
-                        'Add your photo (optional)',
+                        'دي صورتك، أو دوس عليها وحط صورتك',
+                        'This is your picture, or tap to add your photo',
                       )
-                    : context.t('صورة حلوة!', 'Nice photo!'),
+                    : context.t(
+                        'انت راجل ولا ست؟ وحط صورتك لو حابب',
+                        'Man or woman? Add a photo if you like',
+                      ),
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: 6),
@@ -618,7 +662,11 @@ class _ProfileStart extends StatelessWidget {
                       label: Text(context.t(ar, en)),
                       selected: gender == value,
                       showCheckmark: false,
-                      selectedColor: Brand.gold.withValues(alpha: 0.3),
+                      selectedColor: Brand.gold,
+                      labelStyle: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: gender == value ? Colors.black : Colors.white,
+                      ),
                       onSelected: (_) => onGender(value),
                     ),
                     const SizedBox(width: 8),
