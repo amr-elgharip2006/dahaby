@@ -137,6 +137,20 @@
     </div>
   </div>
 
+  <div class="glass card" id="pushCard" style="margin-bottom:16px">
+    <h2>إشعار لكل المستخدمين</h2>
+    <div style="display:grid;gap:8px">
+      <input id="pushTitle" maxlength="120" placeholder="العنوان">
+      <input id="pushBody" maxlength="500" placeholder="الرسالة">
+      <div style="display:flex;gap:10px;align-items:center">
+        <button class="btn small" id="pushSend">ابعت</button>
+        <span id="pushNote" style="color:var(--muted);font-size:13px"></span>
+      </div>
+    </div>
+    <h2 style="margin-top:16px">اللي اتبعت قبل كده</h2>
+    <div id="pushLog" style="display:grid;gap:6px;font-size:13px"></div>
+  </div>
+
   <div class="glass users">
     <div class="top">
       <h2 style="font-size:15px;color:var(--muted)">المستخدمين</h2>
@@ -233,6 +247,7 @@ async function load() {
     renderBars(stats);
     renderServices(services);
     await loadUsers();
+    loadPushLog();
   } catch (err) {
     if (err.status === 401 || err.status === 403) {
       sessionStorage.removeItem('dahabyAdmin');
@@ -281,8 +296,60 @@ function renderServices(v) {
     row('المساعد', v.assistant === 'ok', v.assistant === 'ok' ? 'شغال · ' + v.model : 'مقفول'),
     row('مفتاح Claude', v.anthropicKey, v.anthropicKey ? 'متظبط على السيرفر ✓' : 'ناقص ANTHROPIC_API_KEY'),
     row('APP_KEY', v.appKey, v.appKey ? 'متظبط ✓' : 'مش متظبط (اختياري)', v.appKey ? 'ok' : 'wait'),
+    row('الإشعارات (وصلة)', v.push?.enabled,
+      v.push?.enabled ? 'شغالة · ' + fmt(v.push.devices) + ' موبايل · ' + fmt(v.push.activeAlerts) + ' تنبيه'
+        : 'مقفولة · ناقص FCM_SERVICE_ACCOUNT', v.push?.enabled ? 'ok' : 'wait'),
     row('السيرفر', true, 'شغال من ' + uptime(v.uptimeSeconds) + ' · Node ' + v.node),
   );
+}
+
+$('pushSend').onclick = async () => {
+  const title = $('pushTitle').value.trim();
+  const body = $('pushBody').value.trim();
+  if (!title || !body) { $('pushNote').textContent = 'اكتب العنوان والرسالة.'; return; }
+  if (!confirm('هتبعت الإشعار ده لكل المستخدمين. متأكد؟')) return;
+  $('pushSend').disabled = true;
+  $('pushNote').textContent = 'بيتبعت…';
+  try {
+    const r = await api('POST', '/api/admin/push', { title, body });
+    $('pushNote').textContent = 'وصل لـ ' + fmt(r.sent) + ' من ' + fmt(r.devices) + ' موبايل.';
+    $('pushTitle').value = ''; $('pushBody').value = '';
+    loadPushLog();
+  } catch (e) {
+    $('pushNote').textContent = e.message;
+  } finally {
+    $('pushSend').disabled = false;
+  }
+};
+
+async function loadPushLog() {
+  let log = [];
+  try { ({ log } = await api('GET', '/api/admin/push/log')); } catch { /* push is off */ }
+  if (!log.length) {
+    $('pushLog').replaceChildren(el('div', { text: 'لسه مفيش.', style: 'color:var(--muted)' }));
+    return;
+  }
+  $('pushLog').replaceChildren(...log.map((m) =>
+    el('div', { cls: 'svc' },
+      el('span', {},
+        el('b', { text: m.title }), el('span', { text: ' · ' + m.body, style: 'color:var(--muted)' })),
+      el('span', { cls: 'pill ' + (m.sent ? 'ok' : 'wait'),
+        text: (m.to === 'all' ? 'الكل' : m.to) + ' · ' + fmt(m.sent) + '/' + fmt(m.devices) + ' · ' + ago(m.at) }))));
+}
+
+/** Asks for a title and a message, then sends them to one user. */
+async function notifyUser(u) {
+  const title = prompt('عنوان الإشعار لـ ' + u.name);
+  if (!title) return;
+  const body = prompt('الرسالة');
+  if (!body) return;
+  try {
+    const r = await api('POST', `/api/admin/users/${u.id}/push`, { title, body });
+    alert(r.devices ? 'وصل لـ ' + r.sent + ' من ' + r.devices + ' موبايل.' : u.name + ' مفيش عنده موبايل متسجل للإشعارات.');
+    loadPushLog();
+  } catch (e) {
+    alert(e.message);
+  }
 }
 
 async function loadUsers() {
@@ -296,6 +363,9 @@ async function loadUsers() {
   $('rows').replaceChildren(...users.map((u) => {
     const status = el('span', { cls: 'pill ' + (u.disabled ? 'bad' : 'ok'), text: u.disabled ? 'موقوف' : 'شغال' });
     const actions = el('td', { style: 'white-space:nowrap' });
+    const ping = el('button', { cls: 'btn ghost small', text: 'إشعار', style: 'margin-inline-end:6px' });
+    ping.onclick = () => notifyUser(u);
+    actions.append(ping);
     if (!u.isAdmin) {
       const block = el('button', { cls: 'btn ghost small', text: u.disabled ? 'فك الإيقاف' : 'إيقاف' });
       block.onclick = async () => { await api('POST', `/api/admin/users/${u.id}/disable`, { disabled: !u.disabled }); load(); };
