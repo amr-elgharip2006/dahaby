@@ -8,6 +8,7 @@ import { AuthError } from './accounts.js';
 import { AgentError, parseMessages } from './agent.js';
 import { ASSETS, ASSET_BY_ID } from './assets.js';
 import { PortfolioError, parsePortfolio } from './portfolio.js';
+import { PushError } from './push.js';
 import { RateLimiter } from './rate-limiter.js';
 
 /**
@@ -20,6 +21,8 @@ export function buildApp({
   longHistory = null,
   accounts = null,
   agent = null,
+  /** A PushCenter, or null when there are no accounts. */
+  push = null,
   appKey = null,
   trustProxy = 1,
   /** Shown on the admin dashboard; never the keys themselves. */
@@ -163,6 +166,7 @@ export function buildApp({
         assistant: agent ? 'ok' : 'off',
         model: agent?.model ?? null,
         anthropicKey: Boolean(status.anthropicKey),
+        push: push ? push.stats() : null,
         appKey: Boolean(appKey),
         uptimeSeconds: Math.round(process.uptime()),
         node: process.version,
@@ -189,6 +193,63 @@ export function buildApp({
     accounts.deleteUser(req.params.id);
     res.sendStatus(204);
   });
+
+  // ---- Push notifications (Wasla) ----
+  const pushRoute = (handler) => async (req, res) => {
+    if (!push) return fail(res, 404, 'push is not enabled');
+    try {
+      await handler(req, res);
+    } catch (e) {
+      if (e instanceof PushError) return fail(res, e.status, e.message);
+      throw e;
+    }
+  };
+  app.put(
+    '/me/devices',
+    signedIn,
+    pushRoute((req, res) => {
+      const b = body(req);
+      push.saveDevice(req.user.id, b, langOf(b));
+      res.json({ ok: true, push: push.enabled });
+    }),
+  );
+  app.delete(
+    '/me/devices',
+    signedIn,
+    pushRoute((req, res) => {
+      push.removeDevice(req.user.id, body(req).token ?? '');
+      res.sendStatus(204);
+    }),
+  );
+  app.get('/alerts', signedIn, pushRoute((req, res) => res.json({ alerts: push.listAlerts(req.user.id) })));
+  app.post(
+    '/alerts',
+    signedIn,
+    pushRoute((req, res) => res.status(201).json({ alert: push.addAlert(req.user.id, body(req)) })),
+  );
+  app.delete(
+    '/alerts/:id',
+    signedIn,
+    pushRoute((req, res) =>
+      push.deleteAlert(req.user.id, req.params.id) ? res.sendStatus(204) : fail(res, 404, 'no such alert'),
+    ),
+  );
+  app.post(
+    '/api/admin/push',
+    signedIn,
+    adminOnly,
+    pushRoute(async (req, res) => res.json(await push.broadcast(body(req)))),
+  );
+  app.post(
+    '/api/admin/users/:id/push',
+    signedIn,
+    adminOnly,
+    pushRoute(async (req, res) => {
+      if (!accounts.profile(req.params.id)) return fail(res, 404, 'no such user');
+      res.json(await push.sendToUser(req.params.id, body(req)));
+    }),
+  );
+  app.get('/api/admin/push/log', signedIn, adminOnly, pushRoute((req, res) => res.json({ log: push.sentLog() })));
 
   app.get('/portfolio', signedIn, (req, res) => res.json(accounts.getPortfolio(req.user.id)));
   app.put('/portfolio', signedIn, (req, res) => {
