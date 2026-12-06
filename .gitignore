@@ -3,3 +3,7 @@
 
 # Server secrets
 deploy/.env
+deploy/secrets/
+# Firebase files hold project keys; each developer adds their own.
+app/android/app/google-services.json
+.idea/
