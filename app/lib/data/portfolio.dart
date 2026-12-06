@@ -126,45 +126,75 @@ class HivePortfolioStore implements PortfolioStore {
       _box.put(_key, jsonEncode([for (final h in holdings) h.toJson()]));
 }
 
+/// The device copy of each account's portfolio, and whether it has changes
+/// the server has not got yet.
+abstract class HoldingsCache {
+  List<Holding> read(String userId);
+  Future<void> write(String userId, List<Holding> holdings);
+  bool isDirty(String userId);
+  Future<void> setDirty(String userId, bool dirty);
+}
+
+/// [HoldingsCache] in a Hive box, used by the web build.
+class HiveHoldingsCache implements HoldingsCache {
+  HiveHoldingsCache(this._box);
+
+  static const boxName = 'portfolio';
+  final Box<String> _box;
+
+  @override
+  List<Holding> read(String userId) =>
+      decodeHoldings(_box.get('holdings:$userId'));
+
+  @override
+  Future<void> write(String userId, List<Holding> holdings) =>
+      _box.put('holdings:$userId', encodeHoldings(holdings));
+
+  @override
+  bool isDirty(String userId) => _box.get('dirty:$userId') != null;
+
+  @override
+  Future<void> setDirty(String userId, bool dirty) =>
+      dirty ? _box.put('dirty:$userId', '1') : _box.delete('dirty:$userId');
+}
+
 /// The signed-in user's portfolio: kept on the server so it follows the
 /// account to any device, with a copy on the device so it opens offline.
 ///
 /// A change made offline is marked and sent with the next sync; until then
 /// the device copy wins over the server.
 class SyncedPortfolioStore implements PortfolioStore {
-  SyncedPortfolioStore(this._box, this._dio);
+  SyncedPortfolioStore(this._cache, this._dio);
 
-  static const boxName = 'portfolio';
-  final Box<String> _box;
+  final HoldingsCache _cache;
   final Dio _dio;
   String? _userId;
-
-  String get _key => 'holdings:$_userId';
-  String get _dirtyKey => 'dirty:$_userId';
 
   /// Switches to [userId]'s portfolio, or to none when null.
   void useAccount(String? userId) => _userId = userId;
 
   @override
   List<Holding> read() {
-    if (_userId == null) return const [];
-    return decodeHoldings(_box.get(_key));
+    final id = _userId;
+    return id == null ? const [] : _cache.read(id);
   }
 
   @override
   Future<void> write(List<Holding> holdings) async {
-    if (_userId == null) return;
-    await _box.put(_key, encodeHoldings(holdings));
-    await _box.put(_dirtyKey, '1');
-    await _push(holdings);
+    final id = _userId;
+    if (id == null) return;
+    await _cache.write(id, holdings);
+    await _cache.setDirty(id, true);
+    await _push(id, holdings);
   }
 
   /// Brings the device and the server in line and returns the result.
   Future<List<Holding>> sync() async {
-    if (_userId == null) return const [];
-    if (_box.get(_dirtyKey) != null) {
-      final local = read();
-      await _push(local);
+    final id = _userId;
+    if (id == null) return const [];
+    if (_cache.isDirty(id)) {
+      final local = _cache.read(id);
+      await _push(id, local);
       return local;
     }
     try {
@@ -174,15 +204,14 @@ class SyncedPortfolioStore implements PortfolioStore {
         if (list is List)
           for (final h in list.map(Holding.fromJson)) ?h,
       ];
-      await _box.put(_key, encodeHoldings(holdings));
+      await _cache.write(id, holdings);
       return holdings;
     } catch (_) {
-      return read(); // offline: the device copy
+      return _cache.read(id); // offline: the device copy
     }
   }
 
-  Future<void> _push(List<Holding> holdings) async {
-    final id = _userId;
+  Future<void> _push(String id, List<Holding> holdings) async {
     try {
       await _dio.put<void>(
         '/portfolio',
@@ -190,7 +219,7 @@ class SyncedPortfolioStore implements PortfolioStore {
           'holdings': [for (final h in holdings) h.toJson()],
         },
       );
-      if (id == _userId) await _box.delete(_dirtyKey);
+      await _cache.setDirty(id, false);
     } catch (_) {
       // Stays marked; the next change or sync sends it.
     }
