@@ -95,6 +95,14 @@ export class PushCenter {
       .map((r) => ({ ...r }));
   }
 
+  /** The user's phones for the admin: no tokens, just what and when. */
+  devicesFor(userId) {
+    return this.db
+      .prepare('SELECT provider, env, lang, updated_at FROM devices WHERE user_id = ? ORDER BY updated_at DESC')
+      .all(userId)
+      .map((r) => ({ provider: r.provider, env: r.env ?? null, lang: r.lang, updatedAt: r.updated_at }));
+  }
+
   // ---- Price alerts ----
 
   listAlerts(userId) {
