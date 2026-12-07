@@ -92,6 +92,54 @@
   .tablewrap { overflow-x: auto; }
   .empty { color: var(--muted); text-align: center; padding: 24px; }
   .admin-tag { color: var(--gold); font-size: 11px; font-weight: 700; margin-inline-start: 6px; }
+  textarea {
+    width: 100%; min-height: 96px; resize: vertical; padding: 12px 14px; border-radius: 12px;
+    border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--text); outline: none; font: inherit;
+  }
+  textarea:focus { border-color: var(--gold); }
+  tbody tr.click { cursor: pointer; }
+  tbody tr.click:hover td { background: rgba(255,255,255,.03); }
+
+  /* Dialogs */
+  .modal {
+    position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px;
+    background: rgba(3,5,10,.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    animation: fade .15s ease-out;
+  }
+  .sheet {
+    width: min(520px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; padding: 22px;
+    background: #0f131c; border: 1px solid var(--line); border-radius: 22px;
+    box-shadow: 0 30px 80px rgba(0,0,0,.5); animation: rise .18s ease-out;
+  }
+  .sheet.wide { width: min(860px, 100%); }
+  .sheet .head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .sheet .head h3 { margin: 0; font-size: 18px; flex: 1; }
+  .sheet .x { background: transparent; border: 0; color: var(--muted); font-size: 22px; cursor: pointer; line-height: 1; }
+  .sheet label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 6px; }
+  .sheet .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--text);
+    border-radius: 99px; padding: 4px 12px; font-size: 12.5px; cursor: pointer; }
+  .chip:hover { border-color: var(--gold); }
+  .preview { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-top: 14px;
+    border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid var(--line); }
+  .preview .logo { width: 34px; height: 34px; border-radius: 9px; font-size: 14px; flex: none; }
+  .preview b { display: block; font-size: 14px; }
+  .preview span { color: var(--muted); font-size: 13px; white-space: pre-wrap; }
+  .note { font-size: 13px; min-height: 1.3em; margin-top: 10px; }
+  .note.good { color: var(--gain); } .note.badc { color: var(--loss); }
+  .avatar { width: 54px; height: 54px; border-radius: 16px; object-fit: cover; flex: none;
+    display: grid; place-items: center; font-weight: 700; font-size: 22px; color: #2b1f00;
+    background: linear-gradient(225deg, #f6dc8c, #c99416); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 6px 0 16px; }
+  .fact { padding: 12px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+  .fact .label { color: var(--muted); font-size: 12px; }
+  .fact .value { font-weight: 700; margin-top: 2px; }
+  .section { margin-top: 18px; }
+  .section h4 { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+  .gain { color: var(--gain); } .loss { color: var(--loss); }
+  @keyframes fade { from { opacity: 0 } }
+  @keyframes rise { from { transform: translateY(10px); opacity: 0 } }
 </style>
 </head>
 <body>
@@ -337,19 +385,180 @@ async function loadPushLog() {
         text: (m.to === 'all' ? 'الكل' : m.to) + ' · ' + fmt(m.sent) + '/' + fmt(m.devices) + ' · ' + ago(m.at) }))));
 }
 
-/** Asks for a title and a message, then sends them to one user. */
-async function notifyUser(u) {
-  const title = prompt('عنوان الإشعار لـ ' + u.name);
-  if (!title) return;
-  const body = prompt('الرسالة');
-  if (!body) return;
-  try {
-    const r = await api('POST', `/api/admin/users/${u.id}/push`, { title, body });
-    alert(r.devices ? 'وصل لـ ' + r.sent + ' من ' + r.devices + ' موبايل.' : u.name + ' مفيش عنده موبايل متسجل للإشعارات.');
-    loadPushLog();
-  } catch (e) {
-    alert(e.message);
+/** A dialog on top of the page. Escape, the × or a click outside closes it. */
+function openModal(title, { wide = false } = {}, ...content) {
+  const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const x = el('button', { cls: 'x', text: '×' });
+  x.onclick = close;
+  const head = el('div', { cls: 'head' }, el('h3', { text: title }), x);
+  const sheet = el('div', { cls: 'sheet' + (wide ? ' wide' : '') }, head, ...content);
+  const wrap = el('div', { cls: 'modal' }, sheet);
+  wrap.onclick = (e) => { if (e.target === wrap) close(); };
+  document.addEventListener('keydown', onKey);
+  document.body.append(wrap);
+  return { close, sheet, head };
+}
+
+const TEMPLATES = [
+  ['أسعار جديدة', 'الدهب اتحرك النهارده، افتح دهبي وشوف السعر.'],
+  ['أهلاً بيك', 'نورت دهبي! ليلى موجودة لو عندك أي سؤال عن الأسعار.'],
+  ['محفظتك', 'بص على محفظتك، الأسعار اتغيرت من آخر مرة.'],
+];
+
+/** Asks what to send, shows how it will look on the phone, then sends it. */
+function composePush({ to, send }) {
+  const title = el('input');
+  title.maxLength = 120;
+  title.placeholder = 'مثلاً: الدهب طلع النهارده';
+  const body = el('textarea');
+  body.maxLength = 500;
+  body.placeholder = 'الرسالة اللي هتظهر تحت العنوان';
+  const pTitle = el('b', { text: 'العنوان' });
+  const pBody = el('span', { text: 'الرسالة' });
+  const sync = () => {
+    pTitle.textContent = title.value.trim() || 'العنوان';
+    pBody.textContent = body.value.trim() || 'الرسالة';
+  };
+  title.oninput = body.oninput = sync;
+  const chips = el('div', { cls: 'chips' }, ...TEMPLATES.map(([t, b]) => {
+    const c = el('button', { cls: 'chip', text: t });
+    c.type = 'button';
+    c.onclick = () => { title.value = t; body.value = b; sync(); body.focus(); };
+    return c;
+  }));
+  const note = el('div', { cls: 'note' });
+  const go = el('button', { cls: 'btn', text: 'ابعت' });
+  const cancel = el('button', { cls: 'btn ghost', text: 'إلغاء' });
+  const m = openModal('إشعار لـ ' + to, {},
+    el('label', { text: 'رسايل جاهزة' }), chips,
+    el('label', { text: 'العنوان' }), title,
+    el('label', { text: 'الرسالة' }), body,
+    el('div', { cls: 'preview' }, el('div', { cls: 'logo', text: 'د' }), el('div', {}, pTitle, pBody)),
+    note,
+    el('div', { cls: 'actions' }, cancel, go));
+  cancel.onclick = m.close;
+  go.onclick = async () => {
+    if (!title.value.trim() || !body.value.trim()) {
+      note.className = 'note badc'; note.textContent = 'اكتب العنوان والرسالة.'; return;
+    }
+    go.disabled = true; note.className = 'note'; note.textContent = 'بيتبعت…';
+    try {
+      const r = await send(title.value.trim(), body.value.trim());
+      note.className = 'note good';
+      note.textContent = r.devices
+        ? 'وصل لـ ' + fmt(r.sent) + ' من ' + fmt(r.devices) + ' موبايل ✓'
+        : 'اتسجل، بس مفيش موبايل متسجل للإشعارات عند ' + to + '.';
+      go.textContent = 'تم'; go.disabled = false; go.onclick = m.close;
+      loadPushLog();
+    } catch (e) {
+      go.disabled = false;
+      note.className = 'note badc';
+      note.textContent = e.status === 503 ? 'الإشعارات مقفولة على السيرفر لسه (ناقص Firebase).' : e.message;
+    }
+  };
+  setTimeout(() => title.focus(), 50);
+}
+
+function notifyUser(u) {
+  composePush({
+    to: u.name,
+    send: (title, body) => api('POST', `/api/admin/users/${u.id}/push`, { title, body }),
+  });
+}
+
+let assetNames = {};
+fetch('/assets').then((r) => r.json()).then(({ assets }) => {
+  assetNames = Object.fromEntries(assets.map((a) => [a.id, a.nameAr]));
+}).catch(() => {});
+
+const egp = (n) => (n == null ? '—' : fmt(Math.round(n)) + ' ج');
+const UNITS = { g: 'جرام', piece: 'قطعة' };
+
+/** Everything about one user, with what the admin can do to them. */
+async function openUser(id) {
+  const loading = el('div', { cls: 'empty', text: 'بيحمّل…' });
+  const m = openModal('المستخدم', { wide: true }, loading);
+  let d;
+  try { d = await api('GET', '/api/admin/users/' + id); }
+  catch (e) { loading.textContent = e.message; return; }
+  const u = d.user;
+  m.head.querySelector('h3').textContent = u.name;
+
+  const face = u.photo ? el('img', { cls: 'avatar' }) : el('div', { cls: 'avatar', text: u.name.trim()[0] || '؟' });
+  if (u.photo) face.src = 'data:image/jpeg;base64,' + u.photo;
+  const tags = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:6px' },
+    u.isAdmin ? el('span', { cls: 'pill wait', text: 'أدمن' }) : null,
+    el('span', { cls: 'pill ' + (u.disabled ? 'bad' : 'ok'), text: u.disabled ? 'موقوف' : 'شغال' }),
+    u.gender ? el('span', { cls: 'pill wait', text: u.gender === 'f' ? 'ست' : 'راجل' }) : null);
+  const who = el('div', { style: 'display:flex;gap:14px;align-items:center;margin-bottom:12px' }, face,
+    el('div', {}, el('div', { style: 'font-weight:700;font-size:17px', text: u.name }),
+      el('div', { style: 'color:var(--muted);font-size:13px', text: u.email }), tags));
+
+  const p = d.portfolio;
+  const fact = (label, value) => el('div', { cls: 'fact' }, el('div', { cls: 'label', text: label }), el('div', { cls: 'value', text: value }));
+  const facts = el('div', { cls: 'facts' },
+    fact('اشترك', day(u.createdAt)),
+    fact('آخر ظهور', ago(u.lastSeenAt)),
+    fact('قيمة المحفظة', egp(p.totalValueEgp)),
+    fact('أسئلة ليلى (14 يوم)', fmt(u.questions)),
+    fact('موبايلات للإشعارات', fmt(d.devices.length)),
+    fact('أجهزة داخل منها', fmt(u.sessions)));
+
+  // Portfolio
+  const pf = el('div', { cls: 'section' }, el('h4', { text: 'المحفظة' }));
+  if (!p.items.length) pf.append(el('div', { cls: 'empty', text: 'المحفظة فاضية.' }));
+  else {
+    const rows = p.items.map((x) => {
+      const cls = x.profitEgp == null ? '' : x.profitEgp >= 0 ? 'gain' : 'loss';
+      return el('tr', {},
+        el('td', { text: x.name }),
+        el('td', { cls: 'num', text: fmt(x.quantity) + ' ' + (UNITS[x.unit] || x.unit) }),
+        el('td', { cls: 'num', text: egp(x.valueEgp) }),
+        el('td', { cls: 'num ' + cls, text: x.profitEgp == null ? '—' : egp(x.profitEgp) + (x.profitPct != null ? ' (' + x.profitPct + '%)' : '') }));
+    });
+    const total = el('tr', {}, el('td', { text: 'الإجمالي', style: 'font-weight:700' }), el('td'),
+      el('td', { cls: 'num', text: egp(p.totalValueEgp), style: 'font-weight:700' }),
+      el('td', { cls: 'num ' + ((p.totalProfitEgp ?? 0) >= 0 ? 'gain' : 'loss'), text: p.totalProfitEgp == null ? '—' : egp(p.totalProfitEgp) }));
+    pf.append(el('div', { cls: 'tablewrap' }, el('table', {},
+      el('thead', {}, el('tr', {}, ...['الأصل', 'الكمية', 'القيمة دلوقتي', 'المكسب'].map((t) => el('th', { text: t })))),
+      el('tbody', {}, ...rows, total))));
   }
+
+  // Alerts and phones
+  const OPS = { above: 'يعدّي', below: 'ينزل تحت' };
+  const al = el('div', { cls: 'section' }, el('h4', { text: 'تنبيهات الأسعار' }),
+    d.alerts.length ? el('div', {}, ...d.alerts.map((a) => el('div', { cls: 'svc' },
+      el('span', { text: (assetNames[a.asset] || a.asset) + ' ' + OPS[a.op] + ' ' + fmt(a.price) + ' ج' }),
+      el('span', { cls: 'pill ' + (a.firedAt ? 'ok' : 'wait'), text: a.firedAt ? 'اتبعت ' + ago(a.firedAt) : 'مستني' }))))
+      : el('div', { style: 'color:var(--muted);font-size:13px', text: 'مفيش تنبيهات.' }));
+  const PROV = { fcm: 'أندرويد (Google)', hms: 'هواوي', apns: 'آيفون' };
+  const dv = el('div', { cls: 'section' }, el('h4', { text: 'الموبايلات' }),
+    d.devices.length ? el('div', {}, ...d.devices.map((x) => el('div', { cls: 'svc' },
+      el('span', { text: PROV[x.provider] || x.provider }),
+      el('span', { style: 'color:var(--muted);font-size:13px', text: (x.lang === 'en' ? 'English' : 'عربي') + ' · ' + ago(x.updatedAt) }))))
+      : el('div', { style: 'color:var(--muted);font-size:13px', text: 'لسه مفيش موبايل سجّل للإشعارات.' }));
+
+  // Actions
+  const actions = el('div', { cls: 'actions' });
+  const ping = el('button', { cls: 'btn', text: 'ابعت إشعار' });
+  ping.onclick = () => notifyUser(u);
+  actions.append(ping);
+  if (!u.isAdmin) {
+    const block = el('button', { cls: 'btn ghost', text: u.disabled ? 'فك الإيقاف' : 'إيقاف الحساب' });
+    block.onclick = async () => {
+      await api('POST', `/api/admin/users/${u.id}/disable`, { disabled: !u.disabled });
+      m.close(); load(); openUser(u.id);
+    };
+    const del = el('button', { cls: 'btn danger', text: 'مسح الحساب' });
+    del.onclick = async () => {
+      if (!confirm('هتمسح حساب ' + u.email + ' ومحفظته نهائياً. متأكد؟')) return;
+      await api('DELETE', `/api/admin/users/${u.id}`);
+      m.close(); load();
+    };
+    actions.append(block, del);
+  }
+  loading.replaceWith(who, facts, pf, el('div', { cls: 'grid2' }, al, dv), actions);
 }
 
 async function loadUsers() {
@@ -364,13 +573,14 @@ async function loadUsers() {
     const status = el('span', { cls: 'pill ' + (u.disabled ? 'bad' : 'ok'), text: u.disabled ? 'موقوف' : 'شغال' });
     const actions = el('td', { style: 'white-space:nowrap' });
     const ping = el('button', { cls: 'btn ghost small', text: 'إشعار', style: 'margin-inline-end:6px' });
-    ping.onclick = () => notifyUser(u);
+    ping.onclick = (e) => { e.stopPropagation(); notifyUser(u); };
     actions.append(ping);
     if (!u.isAdmin) {
       const block = el('button', { cls: 'btn ghost small', text: u.disabled ? 'فك الإيقاف' : 'إيقاف' });
-      block.onclick = async () => { await api('POST', `/api/admin/users/${u.id}/disable`, { disabled: !u.disabled }); load(); };
+      block.onclick = async (e) => { e.stopPropagation(); await api('POST', `/api/admin/users/${u.id}/disable`, { disabled: !u.disabled }); load(); };
       const del = el('button', { cls: 'btn danger small', text: 'مسح', style: 'margin-inline-start:6px' });
-      del.onclick = async () => {
+      del.onclick = async (e) => {
+        e.stopPropagation();
         if (!confirm('هتمسح حساب ' + u.email + ' ومحفظته نهائياً. متأكد؟')) return;
         await api('DELETE', `/api/admin/users/${u.id}`);
         load();
@@ -380,13 +590,15 @@ async function loadUsers() {
     const who = el('td', {},
       el('div', { cls: 'name', text: u.name }, u.isAdmin ? el('span', { cls: 'admin-tag', text: 'أدمن' }) : null),
       el('div', { cls: 'email', text: u.email }));
-    return el('tr', {}, who,
+    const row = el('tr', { cls: 'click' }, who,
       el('td', { text: day(u.createdAt) }),
       el('td', { text: ago(u.lastSeenAt) }),
       el('td', { cls: 'num', text: fmt(u.holdings) + ' أصل' }),
       el('td', { cls: 'num', text: fmt(u.questions) }),
       el('td', {}, status),
       actions);
+    row.onclick = () => openUser(u.id);
+    return row;
   }));
 }
 
