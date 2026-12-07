@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دهبي · توثيق الـ API</title>
+<style>
+  @font-face { font-family: Cairo; src: url(/admin/fonts/Cairo-Regular.ttf); font-weight: 400; }
+  @font-face { font-family: Cairo; src: url(/admin/fonts/Cairo-Bold.ttf); font-weight: 700; }
+  :root {
+    --bg: #07090f; --panel: rgba(255,255,255,.045); --line: rgba(255,255,255,.09);
+    --text: #eef1f7; --muted: #8e99ad; --gold: #e8b84a; --gain: #2fd28a; --blue: #60a5fa; --loss: #ff5c5c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: Cairo, system-ui, sans-serif; color: var(--text); background: var(--bg); line-height: 1.7;
+    background-image: radial-gradient(900px 500px at 85% -10%, rgba(232,184,74,.14), transparent 60%);
+  }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 80px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+  .logo { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; font-weight: 700;
+    background: linear-gradient(225deg, #f6dc8c, #e9be4c 50%, #c99416); color: #2b1f00; }
+  h1 { margin: 0; font-size: 24px; }
+  .lead { color: var(--muted); margin: 6px 0 22px; }
+  .status { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+  .status i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .status.up i { background: var(--gain); box-shadow: 0 0 10px var(--gain); }
+  nav { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 8px; }
+  nav a { color: var(--text); text-decoration: none; font-size: 13px; padding: 4px 12px; border-radius: 99px;
+    border: 1px solid var(--line); background: var(--panel); }
+  nav a:hover { border-color: var(--gold); }
+  section { margin-top: 30px; }
+  h2 { font-size: 18px; margin: 0 0 4px; }
+  section > p { color: var(--muted); margin: 0 0 12px; font-size: 14px; }
+  .ep { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; }
+  .ep .line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; direction: ltr; justify-content: flex-end; }
+  .m { font: 700 12px ui-monospace, Menlo, monospace; padding: 2px 8px; border-radius: 7px; }
+  .GET { background: rgba(96,165,250,.15); color: var(--blue); }
+  .POST { background: rgba(47,210,138,.15); color: var(--gain); }
+  .PUT, .PATCH { background: rgba(232,184,74,.15); color: var(--gold); }
+  .DELETE { background: rgba(255,92,92,.15); color: var(--loss); }
+  code, pre { font-family: ui-monospace, Menlo, monospace; font-size: 13px; direction: ltr; unicode-bidi: isolate; }
+  .path { font-size: 14px; }
+  .tag { font-size: 11.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 0 8px; }
+  .ep .d { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  pre { background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+    overflow-x: auto; margin: 10px 0 0; text-align: left; }
+  a { color: var(--gold); }
+  footer { color: var(--muted); font-size: 13px; margin-top: 40px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo">د</div>
+    <div>
+      <h1>دهبي · API</h1>
+      <span class="status" id="status"><i></i><span>بيتأكد من السيرفر…</span></span>
+    </div>
+  </header>
+  <p class="lead">أسعار الدهب والفضة والعملات بالجنيه المصري لايف، والحسابات، والمحفظة، وتنبيهات الأسعار، والمساعدة ليلى.
+    كل الردود JSON. العنوان: <code id="base"></code></p>
+
+  <nav>
+    <a href="#prices">الأسعار</a><a href="#auth">الحساب</a><a href="#portfolio">المحفظة</a>
+    <a href="#push">الإشعارات</a><a href="#ai">ليلى</a><a href="#admin">الأدمن</a>
+  </nav>
+
+  <section id="auth-note">
+    <h2>الدخول</h2>
+    <p>اللي عليه <span class="tag">حساب</span> محتاج الهيدر ده بالتوكن اللي بيرجع من التسجيل أو الدخول:</p>
+    <pre>Authorization: Bearer &lt;token&gt;</pre>
+  </section>
+
+  <section id="prices">
+    <h2>الأسعار</h2>
+    <p>مفتوحة لأي حد من غير حساب.</p>
+    <div id="ep-prices"></div>
+    <pre>const ws = new WebSocket('wss://api.todix.cloud/ws');
+ws.onmessage = (e) => console.log(JSON.parse(e.data)); // نفس شكل /prices، مع كل تغيير</pre>
+  </section>
+
+  <section id="auth"><h2>الحساب</h2><div id="ep-auth"></div></section>
+  <section id="portfolio"><h2>المحفظة</h2><div id="ep-portfolio"></div></section>
+  <section id="push">
+    <h2>الإشعارات (وصلة)</h2>
+    <p>الأبلكيشن بيبعت اللي رجّعه <code>Wasla.init()</code> زي ما هو، والسيرفر يبعت من خلال Firebase.</p>
+    <div id="ep-push"></div>
+  </section>
+  <section id="ai">
+    <h2>ليلى</h2>
+    <p>بتشرح الأرقام وبتعرض سيناريوهات، وما بتنصحش بشرا أو بيع. ليها حد أسئلة في الساعة وفي اليوم.</p>
+    <div id="ep-ai"></div>
+  </section>
+  <section id="admin">
+    <h2>الأدمن</h2>
+    <p>لحسابات الأدمن بس. اللوحة نفسها على <a href="https://app.todix.cloud">app.todix.cloud</a>.</p>
+    <div id="ep-admin"></div>
+  </section>
+
+  <footer>دهبي · الكود على <a href="https://github.com/amr-elgharip2006/dahaby">GitHub</a></footer>
+</main>
+
+<script>
+const E = {
+  prices: [
+    ['GET', '/health', 'السيرفر شغال؟ وفيه أسعار؟ والمساعدة شغالة؟'],
+    ['GET', '/assets', 'كل الأصول: الدهب بعياراته، الفضة، والعملات.'],
+    ['GET', '/prices', 'آخر الأسعار: شرا وبيع ومرجع لكل أصل، وسعر الأوقية والدولار.'],
+    ['GET', '/history?asset=gold21&days=30', 'سعر كل يوم لأصل واحد (من 2 لـ 3650 يوم).'],
+    ['GET', '/history/long?asset=gold21', 'سعر كل أسبوع من مارس 2024.'],
+    ['GET', '/spark?days=30', 'سلسلة صغيرة لكل الأصول، للرسومات الصغيرة.'],
+    ['WS', '/ws', 'الأسعار لايف: بيبعت لقطة أول ما تتوصل ومع كل تغيير.'],
+  ],
+  auth: [
+    ['POST', '/auth/register', 'حساب جديد.', '{ "email", "password" (8+), "name", "gender": "m" | "f" }'],
+    ['POST', '/auth/login', 'دخول، بيرجّع { user, token }.', '{ "email", "password" }'],
+    ['POST', '/auth/logout', 'خروج من الجهاز ده.', null, true],
+    ['GET', '/me', 'بيانات الحساب.', null, true],
+    ['PATCH', '/me', 'تغيير الاسم أو الوش أو النوع.', '{ "name"?, "avatar"?, "gender"? }', true],
+    ['PUT', '/me/photo', 'صورة البروفايل.', '{ "data": "<base64>" }', true],
+    ['DELETE', '/me/photo', 'مسح الصورة.', null, true],
+    ['POST', '/me/password', 'تغيير الباسورد.', '{ "current", "next" }', true],
+    ['DELETE', '/me', 'مسح الحساب نهائياً.', null, true],
+  ],
+  portfolio: [
+    ['GET', '/portfolio', 'المحفظة المحفوظة.', null, true],
+    ['PUT', '/portfolio', 'حفظ المحفظة كلها.', '{ "holdings": [{ "id", "assetId", "quantity", "buyPriceEgp"?, "boughtOn"?, "note"? }] }', true],
+  ],
+  push: [
+    ['PUT', '/me/devices', 'تسجيل الموبايل للإشعارات.', '{ "provider": "fcm" | "hms" | "apns", "token", "env"?, "lang": "ar" | "en" }', true],
+    ['DELETE', '/me/devices', 'إلغاء الموبايل (عند الخروج).', '{ "token" }', true],
+    ['GET', '/alerts', 'تنبيهات الأسعار.', null, true],
+    ['POST', '/alerts', 'تنبيه جديد، بيتبعت مرة واحدة لما السعر يعدّي.', '{ "asset": "gold21", "op": "above" | "below", "price": 6000 }', true],
+    ['DELETE', '/alerts/:id', 'مسح تنبيه.', null, true],
+  ],
+  ai: [
+    ['POST', '/ai/agent', 'محادثة مع ليلى.', '{ "messages": [{ "role", "content" }], "lang": "ar" | "en" }', true],
+    ['POST', '/ai/summary', 'ملخص المحفظة.', '{ "lang" }', true],
+    ['POST', '/ai/analysis', 'تحليل المحفظة بسيناريوهات.', '{ "lang" }', true],
+  ],
+  admin: [
+    ['GET', '/api/admin/overview', 'الأرقام وحالة الخدمات.', null, true],
+    ['GET', '/api/admin/users?q=&limit=&offset=', 'المستخدمين.', null, true],
+    ['GET', '/api/admin/users/:id', 'كل حاجة عن مستخدم.', null, true],
+    ['POST', '/api/admin/users/:id/disable', 'إيقاف أو فك إيقاف.', '{ "disabled": true | false }', true],
+    ['DELETE', '/api/admin/users/:id', 'مسح مستخدم.', null, true],
+    ['POST', '/api/admin/push', 'إشعار لكل المستخدمين.', '{ "title", "body" }', true],
+    ['POST', '/api/admin/users/:id/push', 'إشعار لمستخدم واحد.', '{ "title", "body" }', true],
+    ['GET', '/api/admin/push/log', 'الإشعارات اللي اتبعتت.', null, true],
+  ],
+};
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+for (const [group, list] of Object.entries(E)) {
+  const box = document.getElementById('ep-' + group);
+  for (const [method, path, desc, body, auth] of list) {
+    const ep = el('div', 'ep');
+    const line = el('div', 'line');
+    if (auth) line.append(el('span', 'tag', 'حساب'));
+    line.append(el('code', 'path', path), el('span', 'm ' + (method === 'WS' ? 'GET' : method), method));
+    ep.append(line, el('div', 'd', desc));
+    if (body) ep.append(el('pre', null, body));
+    box.append(ep);
+  }
+}
+
+document.getElementById('base').textContent = location.origin;
+fetch('/health').then((r) => r.json()).then((h) => {
+  const s = document.getElementById('status');
+  s.classList.add('up');
+  s.lastChild.textContent = 'شغال · ' + (h.hasPrices ? 'الأسعار جاهزة' : 'مستني الأسعار') + ' · ليلى ' + (h.assistant ? 'شغالة' : 'مقفولة');
+}).catch(() => { document.getElementById('status').lastChild.textContent = 'السيرفر مش بيرد'; });
+</script>
+</body>
+</html>
