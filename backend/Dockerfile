@@ -10,6 +10,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY src ./src
 COPY admin ./admin
+COPY docs ./docs
 
 # The database and price history live in /data, a volume that survives updates.
 RUN mkdir -p /data && chown node:node /data
