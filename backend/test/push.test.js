@@ -151,6 +151,16 @@ test('admins broadcast to every device, and dead tokens are deleted', async () =
   assert.equal(log[1].to, 'all');
   assert.equal((await call('GET', '/api/admin/push/log', { token: nour.token })).status, 403);
 
+  // The admin's view of one user: no push tokens in it.
+  const details = await call('GET', `/api/admin/users/${nour.user.id}`, { token: admin.token });
+  assert.equal(details.status, 200);
+  assert.equal(details.body.user.email, 'nour@dahaby.app');
+  assert.deepEqual(details.body.devices.map((d) => d.provider), ['fcm']);
+  assert.ok(!JSON.stringify(details.body).includes('phone-token-2'));
+  assert.equal(details.body.portfolio.totalValueEgp, 0);
+  assert.equal((await call('GET', '/api/admin/users/nobody', { token: admin.token })).status, 404);
+  assert.equal((await call('GET', `/api/admin/users/${nour.user.id}`, { token: nour.token })).status, 403);
+
   const overview = await call('GET', '/api/admin/overview', { token: admin.token });
   assert.equal(overview.body.services.push.enabled, true);
   assert.equal(overview.body.services.push.devices, 1);
