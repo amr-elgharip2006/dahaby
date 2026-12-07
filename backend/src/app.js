@@ -7,7 +7,7 @@ import { WebSocketServer } from 'ws';
 import { AuthError } from './accounts.js';
 import { AgentError, parseMessages } from './agent.js';
 import { ASSETS, ASSET_BY_ID } from './assets.js';
-import { PortfolioError, parsePortfolio } from './portfolio.js';
+import { PortfolioError, parsePortfolio, valuePortfolio } from './portfolio.js';
 import { PushError } from './push.js';
 import { RateLimiter } from './rate-limiter.js';
 
@@ -180,6 +180,17 @@ export function buildApp({
         limit: parseInt(req.query.limit, 10) || 50,
         offset: parseInt(req.query.offset, 10) || 0,
       }),
+    });
+  });
+  app.get('/api/admin/users/:id', signedIn, adminOnly, (req, res) => {
+    const user = accounts.userDetails(req.params.id);
+    if (!user) return fail(res, 404, 'no such user');
+    const { holdings, updatedAt } = accounts.getPortfolio(user.id);
+    res.json({
+      user,
+      portfolio: { updatedAt, ...valuePortfolio(holdings, (id) => prices.quote(id)) },
+      alerts: push ? push.listAlerts(user.id) : [],
+      devices: push ? push.devicesFor(user.id) : [],
     });
   });
   app.post('/api/admin/users/:id/disable', signedIn, adminOnly, (req, res) => {
