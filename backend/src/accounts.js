@@ -329,6 +329,36 @@ export class AccountStore {
     }));
   }
 
+  /** Everything the admin sees about one user, or null. */
+  userDetails(userId) {
+    const row = this.db
+      .prepare(
+        `SELECT id, email, name, avatar, photo, gender, created_at, last_seen_at, disabled
+         FROM users WHERE id = ?`,
+      )
+      .get(userId);
+    if (!row) return null;
+    const usage = this.db
+      .prepare('SELECT day, assistant FROM usage WHERE user_id = ? ORDER BY day DESC LIMIT 14')
+      .all(userId)
+      .map((r) => ({ day: r.day, count: r.assistant }));
+    const sessions = this.db
+      .prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND expires_at > ?')
+      .get(userId, this.now().toISOString()).n;
+    return {
+      ...this.withRole(publicUser(row)),
+      avatar: row.avatar ?? null,
+      photo: row.photo ?? null,
+      gender: row.gender ?? null,
+      createdAt: row.created_at,
+      lastSeenAt: row.last_seen_at,
+      disabled: row.disabled === 1,
+      sessions,
+      questions: usage.reduce((s, u) => s + u.count, 0),
+      usage,
+    };
+  }
+
   /** Blocks or unblocks an account. Blocking also signs it out everywhere. */
   setDisabled(userId, disabled) {
     const r = this.db
