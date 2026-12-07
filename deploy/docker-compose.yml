@@ -14,6 +14,8 @@ services:
       PORT: "8080"
     volumes:
       - dahaby-data:/data
+      # Push credentials (the Firebase service account JSON). Never in git.
+      - ./secrets:/secrets:ro
     # Only Caddy (and this machine) can reach it directly.
     ports:
       - "127.0.0.1:8080:8080"
