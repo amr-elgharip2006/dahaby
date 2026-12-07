@@ -273,7 +273,9 @@ export function buildApp({
     }
   });
 
-  app.get('/', (_req, res) => res.type('text').send('Dahaby backend is running.'));
+  // The API documentation page.
+  const docs = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'index.html');
+  app.get(['/', '/docs'], (_req, res) => res.sendFile(docs));
 
   app.get('/health', (_req, res) =>
     res.json({ ok: true, hasPrices: prices.snapshot != null, assistant: agent != null }),
