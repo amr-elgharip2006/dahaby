@@ -4,6 +4,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Push needs this project's Firebase file, which is not in git. Without it
+// the app still builds; Wasla.init() then returns null and push stays off.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.dahaby.dahaby"
     compileSdk = flutter.compileSdkVersion
