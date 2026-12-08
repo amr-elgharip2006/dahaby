@@ -13,6 +13,7 @@ import '../data/price_snapshot.dart';
 import '../logic/history_cubit.dart';
 import '../logic/prices_cubit.dart';
 import 'app_header.dart';
+import 'alerts_sheet.dart';
 import 'asset_icon.dart';
 import 'assistant_panel.dart';
 import 'common.dart';
@@ -48,6 +49,13 @@ class AssetScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(context.assetName(assetId)),
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: context.t('نبهني على السعر', 'Price alert'),
+            icon: const Icon(Icons.notifications_none_rounded),
+            onPressed: () => showAlertsSheet(context, assetId),
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 120),
