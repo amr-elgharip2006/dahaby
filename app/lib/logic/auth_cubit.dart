@@ -28,9 +28,14 @@ class AuthState extends Equatable {
 
 /// Who is using the app. Starts by checking the saved token.
 class AuthCubit extends Cubit<AuthState> {
-  AuthCubit(this._repository) : super(const AuthState());
+  AuthCubit(this._repository, {this.onSigningOut})
+    : super(const AuthState());
 
   final AuthRepository _repository;
+
+  /// Runs before sign-out while the token still works (e.g. to stop this
+  /// phone getting the account's notifications).
+  final Future<void> Function()? onSigningOut;
 
   Future<void> start() async {
     if (!_repository.hasToken) {
@@ -79,6 +84,7 @@ class AuthCubit extends Cubit<AuthState> {
       _update(() => _repository.setGender(gender));
 
   Future<void> logout() async {
+    await onSigningOut?.call();
     await _repository.logout();
     emit(const AuthState(status: AuthStatus.signedOut));
   }
