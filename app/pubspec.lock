@@ -994,6 +994,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "15.4.0"
+  wasla:
+    dependency: "direct main"
+    description:
+      name: wasla
+      sha256: "2179dc287ce514459e63456047c609b407b4c5888348bd6f0921347cff8e6831"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.2"
   watcher:
     dependency: transitive
     description:
