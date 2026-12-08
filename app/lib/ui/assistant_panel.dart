@@ -1090,7 +1090,7 @@ class _Status extends StatelessWidget {
   );
 }
 
-/// One thing the agent did, like "شاف الأسعار".
+/// One thing the agent did, like "شافت الأسعار".
 class _StepChip extends StatelessWidget {
   const _StepChip(this.tool);
 
@@ -1100,35 +1100,39 @@ class _StepChip extends StatelessWidget {
       switch (tool) {
         'get_prices' => (
           LucideIcons.chartCandlestick,
-          context.t('شاف الأسعار', 'Checked prices'),
+          context.t('شافت الأسعار', 'Checked prices'),
         ),
         'get_price_history' => (
           LucideIcons.chartSpline,
-          context.t('راجع التاريخ', 'Read history'),
+          context.t('راجعت التاريخ', 'Read history'),
         ),
         'get_portfolio' => (
           LucideIcons.wallet,
-          context.t('فتح محفظتك', 'Opened portfolio'),
+          context.t('فتحت محفظتك', 'Opened portfolio'),
         ),
         'get_breakeven' => (
           LucideIcons.target,
-          context.t('حسب نقطة التعادل', 'Break-even'),
+          context.t('حسبت نقطة التعادل', 'Break-even'),
         ),
         'convert' => (
           LucideIcons.arrowLeftRight,
-          context.t('حوّل العملة', 'Converted'),
+          context.t('حوّلت العملة', 'Converted'),
         ),
         'propose_add_holding' => (
           LucideIcons.plus,
-          context.t('جهّز إضافة', 'Prepared add'),
+          context.t('جهّزت إضافة', 'Prepared add'),
         ),
         'propose_update_holding' => (
           LucideIcons.pencil,
-          context.t('جهّز تعديل', 'Prepared edit'),
+          context.t('جهّزت تعديل', 'Prepared edit'),
         ),
         'propose_remove_holding' => (
           LucideIcons.trash2,
-          context.t('جهّز حذف', 'Prepared removal'),
+          context.t('جهّزت حذف', 'Prepared removal'),
+        ),
+        'web_search' => (
+          LucideIcons.newspaper,
+          context.t('دوّرت في الأخبار', 'Searched the news'),
         ),
         _ => (LucideIcons.wrench, tool),
       };
