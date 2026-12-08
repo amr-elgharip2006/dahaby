@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,6 +14,7 @@ import 'data/lang.dart';
 import 'data/local_db.dart';
 import 'data/portfolio.dart';
 import 'data/price_repository.dart';
+import 'data/push_repository.dart';
 import 'logic/assistant_cubit.dart';
 import 'logic/auth_cubit.dart';
 import 'logic/history_cubit.dart';
@@ -20,9 +23,11 @@ import 'logic/prices_cubit.dart';
 import 'logic/settings_cubit.dart';
 import 'logic/spark_cubit.dart';
 import 'ui/app_frame.dart';
+import 'ui/asset_screen.dart';
 import 'ui/assistant_panel.dart';
 import 'ui/auth_screen.dart';
 import 'ui/home_shell.dart';
+import 'ui/l10n.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -69,6 +74,9 @@ Future<void> main() async {
         dio: apiDio(tokens, receiveTimeout: const Duration(seconds: 150)),
       ),
       auth: AuthRepository(api, tokens, profile: profile),
+      // Notifications go through Wasla (Firebase on Google phones). The
+      // browser version has none.
+      push: PushRepository(api, kIsWeb ? null : WaslaChannel()),
     ),
   );
 }
@@ -81,6 +89,7 @@ class DahabyApp extends StatelessWidget {
     required this.settingsStore,
     required this.assistant,
     required this.auth,
+    required this.push,
   });
 
   final PriceRepository repository;
@@ -88,6 +97,7 @@ class DahabyApp extends StatelessWidget {
   final SettingsStore settingsStore;
   final AssistantRepository assistant;
   final AuthRepository auth;
+  final PushRepository push;
 
   @override
   Widget build(BuildContext context) {
@@ -95,6 +105,7 @@ class DahabyApp extends StatelessWidget {
       providers: [
         RepositoryProvider.value(value: repository),
         RepositoryProvider.value(value: assistant),
+        RepositoryProvider.value(value: push),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -108,7 +119,10 @@ class DahabyApp extends StatelessWidget {
           ),
           BlocProvider(create: (_) => SettingsCubit(settingsStore)),
           BlocProvider(create: (_) => LocaleCubit(settingsStore)),
-          BlocProvider(create: (_) => AuthCubit(auth)..start()),
+          BlocProvider(
+            create: (_) =>
+                AuthCubit(auth, onSigningOut: push.disable)..start(),
+          ),
         ],
         child: BlocBuilder<SettingsCubit, ThemeMode>(
           builder: (context, themeMode) => MaterialApp(
@@ -135,7 +149,7 @@ class DahabyApp extends StatelessWidget {
                 ],
               ),
             ),
-            home: const AuthGate(),
+            home: const PushOpener(child: AuthGate()),
           ),
         ),
       ),
@@ -155,6 +169,9 @@ class AuthGate extends StatelessWidget {
       listener: (context, state) {
         context.read<PortfolioCubit>().useAccount(state.user?.id);
         if (state.user == null) context.read<AssistantCubit>().clear();
+        if (state.user != null) {
+          context.read<PushRepository>().enable(context.isEn ? 'en' : 'ar');
+        }
       },
       buildWhen: (a, b) => a.status != b.status,
       builder: (context, state) => AnimatedSwitcher(
@@ -167,6 +184,48 @@ class AuthGate extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens the asset a tapped price-alert notification was about.
+class PushOpener extends StatefulWidget {
+  const PushOpener({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<PushOpener> createState() => _PushOpenerState();
+}
+
+class _PushOpenerState extends State<PushOpener> {
+  StreamSubscription<PushNote>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    final push = context.read<PushRepository>();
+    _sub = push.opened.listen(_open);
+    push.initial().then((note) {
+      // Let sign-in finish before opening a page over it.
+      if (note != null) Future.delayed(const Duration(seconds: 1), () => _open(note));
+    });
+  }
+
+  void _open(PushNote note) {
+    final asset = note.asset;
+    final nav = appNavigatorKey.currentState;
+    if (asset == null || nav == null) return;
+    if (context.read<AuthCubit>().state.status != AuthStatus.signedIn) return;
+    nav.push(MaterialPageRoute<void>(builder: (_) => AssetScreen(assetId: asset)));
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Keeps [AppLang] (used by code with no context) on the chosen language.
