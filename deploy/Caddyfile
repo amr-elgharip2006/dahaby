@@ -1,6 +1,13 @@
-# The API, the WebSocket and the admin dashboard.
+# The API, the WebSocket, and its documentation at /.
 {$DOMAIN} {
 	encode zstd gzip
+	reverse_proxy backend:8080
+}
+
+# The admin dashboard.
+{$ADMIN_DOMAIN:admin.localhost} {
+	encode zstd gzip
+	redir / /admin/ 302
 	reverse_proxy backend:8080
 }
 
