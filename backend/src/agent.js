@@ -14,6 +14,25 @@ export class AgentError extends Error {
 }
 
 export const MAX_MESSAGES = 20;
+
+/**
+ * Splits the follow-up suggestions Layla writes after `<<<` off her reply.
+ * A reply cut short before `>>>` still loses the marker.
+ */
+export function splitSuggestions(raw) {
+  const at = raw.lastIndexOf('<<<');
+  if (at === -1) return { text: raw.trim(), suggestions: [] };
+  const block = raw.slice(at + 3).split('>>>')[0];
+  const suggestions = [
+    ...new Set(
+      block
+        .split('\n')
+        .map((l) => l.replace(/^[\s\-–•*\d.)]+/, '').replace(/["“”]/g, '').trim())
+        .filter((l) => l.length > 0 && l.length <= 80),
+    ),
+  ].slice(0, 3);
+  return { text: raw.slice(0, at).trim(), suggestions };
+}
 export const MAX_MESSAGE_CHARS = 2000;
 
 /** Models that take server-side refusal fallbacks. */
@@ -49,7 +68,14 @@ export const SYSTEM_PROMPT = `انتِ "ليلى"، مساعدة ذكية جوه
 الأسلوب:
 - عربي مصري بسيط وواضح، من غير تكلّف.
 - إجابات قصيرة: فقرة أو اتنين. الأرقام بالجنيه المصري مقرّبة لأقرب جنيه، إلا أسعار العملات بقرشين.
-- نص عادي من غير Markdown ولا جداول ولا نجوم، لأن التطبيق بيعرض النص زي ما هو.`;
+- نص عادي من غير Markdown ولا جداول ولا نجوم، لأن التطبيق بيعرض النص زي ما هو.
+
+الاقتراحات:
+في آخر كل رد، بعد الكلام، اكتبي سطر فيه <<< لوحده، وبعده من 2 لـ 3 اقتراحات كل واحد في سطر، وبعدهم سطر فيه >>> لوحده. التطبيق بيشيل الجزء ده من الرد ويعرضه زراير يدوس عليها المستخدم.
+- الاقتراح هو الرسالة اللي المستخدم ممكن يبعتها بعد كده، مكتوبة بلسانه هو (مثلاً "وريني حركة الدولار آخر شهر")، مش سؤال منك ليه.
+- خليها نابعة من ردك ومن اللي المستخدم بيسأل عنه: الخطوة الجاية المنطقية، أو تفصيلة ذكرتيها وممكن يحب يعرف أكتر عنها. لو سألتيه سؤال (زي الكمية أو السعر)، خلي الاقتراحات إجابات محتملة عليه.
+- قصيرة: أقل من 8 كلمات، ومختلفة عن بعض، ومن غير نصايح شرا أو بيع.
+- بنفس لغة الرد.`;
 
 const ENGLISH_NOTE = `
 
@@ -192,16 +218,17 @@ export class DahabyAgent {
     if (final.stop_reason === 'refusal') {
       throw new AgentError(422, 'the assistant declined to answer this');
     }
-    const text = final.content
-      .filter((b) => b.type === 'text')
-      .map((b) => b.text)
-      .join('')
-      .trim();
+    const { text, suggestions } = splitSuggestions(
+      final.content
+        .filter((b) => b.type === 'text')
+        .map((b) => b.text)
+        .join(''),
+    );
     if (!text) {
       this.log(`agent ended without text (stop_reason: ${final.stop_reason})`);
       throw new AgentError(502, 'the assistant returned no answer, try again');
     }
-    return { text, actions, steps };
+    return { text, actions, steps, suggestions };
   }
 
   toAgentError(e) {
