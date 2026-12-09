@@ -66,12 +66,20 @@ class Proposal extends Equatable {
 }
 
 class AgentReply {
-  const AgentReply(this.text, this.proposals, [this.steps = const []]);
+  const AgentReply(
+    this.text,
+    this.proposals, [
+    this.steps = const [],
+    this.suggestions = const [],
+  ]);
   final String text;
   final List<Proposal> proposals;
 
   /// The tools the agent used, in order (get_prices, convert, ...).
   final List<String> steps;
+
+  /// Replies the agent suggests the user might send next.
+  final List<String> suggestions;
 }
 
 /// A message in the conversation sent to the backend.
@@ -158,6 +166,7 @@ class AssistantRepository {
       }
       final actions = data['actions'];
       final steps = data['steps'];
+      final suggestions = data['suggestions'];
       return AgentReply(
         text,
         [
@@ -168,6 +177,11 @@ class AssistantRepository {
           if (steps is List)
             for (final s in steps)
               if (s is String) s,
+        ],
+        [
+          if (suggestions is List)
+            for (final s in suggestions.take(3))
+              if (s is String && s.trim().isNotEmpty) s.trim(),
         ],
       );
     } on DioException catch (e) {
