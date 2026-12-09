@@ -51,9 +51,14 @@ List<(IconData, String)> _suggestions(BuildContext context) => [
   ),
 ];
 
-/// Questions that follow on from the agent's last reply, picked from the
-/// tools it used.
-List<String> followUps(BuildContext context, List<String> steps) {
+/// Questions that follow on from the agent's last reply: the ones the agent
+/// wrote itself, or else a few picked from the tools it used.
+List<String> followUps(
+  BuildContext context,
+  List<String> steps, [
+  List<String> suggested = const [],
+]) {
+  if (suggested.isNotEmpty) return suggested.take(3).toList();
   final out = <String>[];
   if (steps.contains('get_portfolio')) {
     out.add(
@@ -495,7 +500,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
                           final last = state.entries.last;
                           if (last.fromUser) return const SizedBox.shrink();
                           return _FollowUps(
-                            options: followUps(context, last.steps),
+                            options: followUps(context, last.steps, last.suggestions),
                             onPick: _send,
                           );
                         },
