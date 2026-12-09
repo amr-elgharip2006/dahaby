@@ -25,8 +25,8 @@ class ChatEntry extends Equatable {
   /// What the agent did before answering, shown above its reply.
   final List<String> steps;
 
-  /// What the agent suggests the user might ask next.
-  final List<String> suggestions;
+  /// Next steps the agent offers.
+  final List<FollowUp> suggestions;
 
   ProposalStatus statusOf(Proposal p) => status[p.id] ?? ProposalStatus.pending;
 
