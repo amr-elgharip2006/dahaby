@@ -65,6 +65,29 @@ class Proposal extends Equatable {
   List<Object?> get props => [id, type, holding, holdingId, changes];
 }
 
+/// A next step the agent offers: the button shows [label] ("أحسبلك ...؟")
+/// and tapping it sends [prompt] as the user's message.
+class FollowUp extends Equatable {
+  const FollowUp(this.label, [String? prompt]) : prompt = prompt ?? label;
+  final String label;
+  final String prompt;
+
+  static FollowUp? fromJson(Object? j) {
+    if (j is String && j.trim().isNotEmpty) return FollowUp(j.trim());
+    if (j is! Map) return null;
+    final label = j['label'];
+    final prompt = j['prompt'];
+    if (label is! String || label.trim().isEmpty) return null;
+    return FollowUp(
+      label.trim(),
+      prompt is String && prompt.trim().isNotEmpty ? prompt.trim() : null,
+    );
+  }
+
+  @override
+  List<Object?> get props => [label, prompt];
+}
+
 class AgentReply {
   const AgentReply(
     this.text,
@@ -78,8 +101,8 @@ class AgentReply {
   /// The tools the agent used, in order (get_prices, convert, ...).
   final List<String> steps;
 
-  /// Replies the agent suggests the user might send next.
-  final List<String> suggestions;
+  /// Next steps the agent offers.
+  final List<FollowUp> suggestions;
 }
 
 /// A message in the conversation sent to the backend.
@@ -180,8 +203,7 @@ class AssistantRepository {
         ],
         [
           if (suggestions is List)
-            for (final s in suggestions.take(3))
-              if (s is String && s.trim().isNotEmpty) s.trim(),
+            for (final s in suggestions.take(3).map(FollowUp.fromJson)) ?s,
         ],
       );
     } on DioException catch (e) {
