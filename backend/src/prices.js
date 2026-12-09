@@ -129,10 +129,18 @@ export class PriceService extends EventEmitter {
     for (const asset of ASSETS) {
       const entry = byId.get(asset.daleelak);
       if (!entry) continue;
-      // Daleelak's "buy"/"sell" are from the customer's side:
-      // buy = what you pay a dealer, sell = what a dealer pays you.
-      const buy = best(entry, 'buy');
-      const sell = best(entry, 'sell');
+      // We give prices from the customer's side: buy = what you pay,
+      // sell = what you get. Currencies use Daleelak's benchmark (the usual
+      // bank rate, given from the bank's side): its "best" per direction comes
+      // from different banks, and one stale bank can make buy < sell.
+      // Metals have no benchmark, so they use the best dealer prices, which
+      // Daleelak already gives from the customer's side.
+      const bench = asset.kind === 'currency' ? entry.benchmark : null;
+      const benchPay = num(bench?.sell);
+      const benchGet = num(bench?.buy);
+      const useBench = benchPay !== null && benchGet !== null && benchPay >= benchGet;
+      const buy = useBench ? benchPay : best(entry, 'buy');
+      const sell = useBench ? benchGet : best(entry, 'sell');
       if (buy !== null || sell !== null) local[asset.id] = { buy, sell };
 
       // Daleelak's official rate fills in a currency er-api did not give us.
@@ -144,14 +152,20 @@ export class PriceService extends EventEmitter {
       if (this.history && Array.isArray(entry.series)) {
         this.history.addPoints(
           asset.id,
-          entry.series.map((p) => ({
-            date: p.date,
-            // Dealers' lowest asking price is the best price to buy at,
-            // their highest bid is the best price to sell at.
-            buy: num(p.sellLo),
-            sell: num(p.buyHi),
-            ref: num(p.global),
-          })),
+          entry.series.map((p) => {
+            // Currencies: the day's benchmark, as above. Otherwise dealers'
+            // lowest asking price is the best price to buy at, and their
+            // highest bid the best price to sell at.
+            const pay = num(p.benchSell);
+            const get = num(p.benchBuy);
+            const bench = asset.kind === 'currency' && pay !== null && get !== null && pay >= get;
+            return {
+              date: p.date,
+              buy: bench ? pay : num(p.sellLo),
+              sell: bench ? get : num(p.buyHi),
+              ref: num(p.global),
+            };
+          }),
         );
       }
     }
