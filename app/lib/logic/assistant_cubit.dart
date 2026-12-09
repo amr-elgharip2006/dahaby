@@ -14,6 +14,7 @@ class ChatEntry extends Equatable {
     this.proposals = const [],
     this.status = const {},
     this.steps = const [],
+    this.suggestions = const [],
   });
 
   final bool fromUser;
@@ -24,6 +25,9 @@ class ChatEntry extends Equatable {
   /// What the agent did before answering, shown above its reply.
   final List<String> steps;
 
+  /// What the agent suggests the user might ask next.
+  final List<String> suggestions;
+
   ProposalStatus statusOf(Proposal p) => status[p.id] ?? ProposalStatus.pending;
 
   ChatEntry withStatus(String proposalId, ProposalStatus s) => ChatEntry(
@@ -32,10 +36,18 @@ class ChatEntry extends Equatable {
     proposals: proposals,
     status: {...status, proposalId: s},
     steps: steps,
+    suggestions: suggestions,
   );
 
   @override
-  List<Object?> get props => [fromUser, text, proposals, status, steps];
+  List<Object?> get props => [
+    fromUser,
+    text,
+    proposals,
+    status,
+    steps,
+    suggestions,
+  ];
 }
 
 class AssistantState extends Equatable {
@@ -88,6 +100,7 @@ class AssistantCubit extends Cubit<AssistantState> {
               text: reply.text,
               proposals: reply.proposals,
               steps: reply.steps,
+              suggestions: reply.suggestions,
             ),
           ],
         ),
