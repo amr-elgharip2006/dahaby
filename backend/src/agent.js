@@ -23,14 +23,19 @@ export function splitSuggestions(raw) {
   const at = raw.lastIndexOf('<<<');
   if (at === -1) return { text: raw.trim(), suggestions: [] };
   const block = raw.slice(at + 3).split('>>>')[0];
-  const suggestions = [
-    ...new Set(
-      block
-        .split('\n')
-        .map((l) => l.replace(/^[\s\-–•*\d.)]+/, '').replace(/["“”]/g, '').trim())
-        .filter((l) => l.length > 0 && l.length <= 80),
-    ),
-  ].slice(0, 3);
+  const clean = (s) => s.replace(/^[\s\-–•*\d.)]+/, '').replace(/["“”]/g, '').trim();
+  const seen = new Set();
+  const suggestions = [];
+  for (const line of block.split('\n')) {
+    // "offer | request": the button shows Layla's offer and sends the request.
+    const [offer, request] = line.split('|').map(clean);
+    const label = offer;
+    const prompt = request || offer;
+    if (!label || label.length > 80 || prompt.length > 120 || seen.has(label)) continue;
+    seen.add(label);
+    suggestions.push({ label, prompt });
+    if (suggestions.length === 3) break;
+  }
   return { text: raw.slice(0, at).trim(), suggestions };
 }
 export const MAX_MESSAGE_CHARS = 2000;
@@ -72,10 +77,14 @@ export const SYSTEM_PROMPT = `انتِ "ليلى"، مساعدة ذكية جوه
 
 الاقتراحات:
 في آخر كل رد، بعد الكلام، اكتبي سطر فيه <<< لوحده، وبعده من 2 لـ 3 اقتراحات كل واحد في سطر، وبعدهم سطر فيه >>> لوحده. التطبيق بيشيل الجزء ده من الرد ويعرضه زراير يدوس عليها المستخدم.
-- الاقتراح هو الرسالة اللي المستخدم ممكن يبعتها بعد كده، مكتوبة بلسانه هو (مثلاً "وريني حركة الدولار آخر شهر")، مش سؤال منك ليه.
-- خليها نابعة من ردك ومن اللي المستخدم بيسأل عنه: الخطوة الجاية المنطقية، أو تفصيلة ذكرتيها وممكن يحب يعرف أكتر عنها. لو سألتيه سؤال (زي الكمية أو السعر)، خلي الاقتراحات إجابات محتملة عليه.
-- قصيرة: أقل من 8 كلمات، ومختلفة عن بعض، ومن غير نصايح شرا أو بيع.
-- بنفس لغة الرد.`;
+- كل اقتراح سطر فيه جزئين بينهم |: الأول عرض منك انتِ للمستخدم بحاجة تعمليهاله، والتاني الطلب اللي هيتبعت باسمه لو داس عليه.
+  مثال: أحسبلك نقطة التعادل؟ | احسبيلي نقطة التعادل
+  مثال: أشوفلك حركة الدولار آخر شهر؟ | وريني حركة الدولار آخر شهر
+  مثال: أضيفلك الـ 10 جرام للمحفظة؟ | ضيفي الـ 10 جرام للمحفظة
+- العرض يبدأ بفعل منك: أعملك، أحسبلك، أشوفلك، أجهزلك، أقارنلك، أدورلك... ولازم يكون حاجة تقدري تعمليها فعلاً بأدواتك.
+- خليها نابعة من ردك ومن اللي المستخدم بيسأل عنه: الخطوة الجاية المنطقية، أو تفصيلة ذكرتيها وممكن يحب يعرف أكتر عنها. لو سألتيه سؤال (زي الكمية أو السعر)، خلي الطلبات إجابات محتملة عليه.
+- قصيرة: العرض أقل من 8 كلمات، ومختلفة عن بعض، ومن غير نصايح شرا أو بيع.
+- بنفس لغة الرد. بالإنجليزي: Shall I check the dollar's last month? | Show me the dollar's last month`;
 
 const ENGLISH_NOTE = `
 
