@@ -51,35 +51,63 @@ List<(IconData, String)> _suggestions(BuildContext context) => [
   ),
 ];
 
-/// Questions that follow on from the agent's last reply: the ones the agent
-/// wrote itself, or else a few picked from the tools it used.
-List<String> followUps(
+/// Next steps after the agent's last reply: the ones the agent offered
+/// itself, or else a few picked from the tools it used.
+List<FollowUp> followUps(
   BuildContext context,
   List<String> steps, [
-  List<String> suggested = const [],
+  List<FollowUp> offered = const [],
 ]) {
-  if (suggested.isNotEmpty) return suggested.take(3).toList();
-  final out = <String>[];
+  if (offered.isNotEmpty) return offered.take(3).toList();
+  final out = <FollowUp>[];
   if (steps.contains('get_portfolio')) {
     out.add(
-      context.t(
-        'حلل محفظتي وقولي نقطة التعادل',
-        'Analyse my portfolio and its break-even',
+      FollowUp(
+        context.t('أحسبلك نقطة التعادل؟', 'Shall I work out your break-even?'),
+        context.t(
+          'حلل محفظتي وقولي نقطة التعادل',
+          'Analyse my portfolio and its break-even',
+        ),
       ),
     );
   }
   if (steps.contains('get_price_history')) {
-    out.add(context.t('قارنها بآخر 3 شهور', 'Compare with the last 3 months'));
+    out.add(
+      FollowUp(
+        context.t('أقارنلك بآخر 3 شهور؟', 'Shall I compare with 3 months?'),
+        context.t('قارنها بآخر 3 شهور', 'Compare with the last 3 months'),
+      ),
+    );
   } else {
-    out.add(context.t('وريني الحركة في آخر شهر', 'Show me the last month'));
+    out.add(
+      FollowUp(
+        context.t('أشوفلك الحركة آخر شهر؟', "Shall I show last month's move?"),
+        context.t('وريني الحركة في آخر شهر', 'Show me the last month'),
+      ),
+    );
   }
   if (steps.contains('convert')) {
-    out.add(context.t('ولو حولتهم يورو؟', 'And in euros?'));
+    out.add(
+      FollowUp(
+        context.t('أحولهملك يورو؟', 'Shall I convert to euros?'),
+        context.t('ولو حولتهم يورو؟', 'And in euros?'),
+      ),
+    );
   }
   if (steps.any((s) => s.startsWith('propose_'))) {
-    out.add(context.t('محفظتي بقت بكام؟', 'What is my portfolio worth now?'));
+    out.add(
+      FollowUp(
+        context.t('أحسبلك محفظتك بقت بكام؟', 'Shall I value your portfolio?'),
+        context.t('محفظتي بقت بكام؟', 'What is my portfolio worth now?'),
+      ),
+    );
   } else {
-    out.add(context.t('اشرحلي ببساطة', 'Explain it simply'));
+    out.add(
+      FollowUp(
+        context.t('أشرحهولك ببساطة؟', 'Shall I explain it simply?'),
+        context.t('اشرحلي ببساطة', 'Explain it simply'),
+      ),
+    );
   }
   return out.take(3).toList();
 }
@@ -500,7 +528,11 @@ class _AssistantPanelState extends State<AssistantPanel> {
                           final last = state.entries.last;
                           if (last.fromUser) return const SizedBox.shrink();
                           return _FollowUps(
-                            options: followUps(context, last.steps, last.suggestions),
+                            options: followUps(
+                              context,
+                              last.steps,
+                              last.suggestions,
+                            ),
                             onPick: _send,
                           );
                         },
@@ -806,7 +838,7 @@ class _InsightCard extends StatelessWidget {
 class _FollowUps extends StatelessWidget {
   const _FollowUps({required this.options, required this.onPick});
 
-  final List<String> options;
+  final List<FollowUp> options;
   final void Function(String) onPick;
 
   @override
@@ -820,17 +852,17 @@ class _FollowUps extends StatelessWidget {
         children: [
           for (final o in options)
             ActionChip(
-              key: Key('follow-$o'),
+              key: Key('follow-${o.label}'),
               avatar: Icon(
                 LucideIcons.cornerDownLeft,
                 size: 14,
                 color: scheme.primary,
               ),
-              label: Text(o),
+              label: Text(o.label),
               shape: const StadiumBorder(),
               side: BorderSide(color: scheme.primary.withValues(alpha: 0.35)),
               backgroundColor: scheme.primary.withValues(alpha: 0.06),
-              onPressed: () => onPick(o),
+              onPressed: () => onPick(o.prompt),
             ),
         ],
       ),
