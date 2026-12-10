@@ -8,6 +8,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 
 import 'data/api.dart';
+import 'data/device_name.dart';
 import 'data/assistant_repository.dart';
 import 'data/auth_repository.dart';
 import 'data/lang.dart';
@@ -28,11 +29,12 @@ import 'ui/assistant_panel.dart';
 import 'ui/auth_screen.dart';
 import 'ui/home_shell.dart';
 import 'ui/l10n.dart';
+import 'ui/logo.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Hive.initFlutter();
+  await Future.wait([Hive.initFlutter(), loadDeviceName()]);
   // The sign-in token and the settings belong to this device, so they stay
   // in Hive everywhere.
   final settings = await Hive.openBox<String>(HiveSettingsStore.boxName);
@@ -120,8 +122,7 @@ class DahabyApp extends StatelessWidget {
           BlocProvider(create: (_) => SettingsCubit(settingsStore)),
           BlocProvider(create: (_) => LocaleCubit(settingsStore)),
           BlocProvider(
-            create: (_) =>
-                AuthCubit(auth, onSigningOut: push.disable)..start(),
+            create: (_) => AuthCubit(auth, onSigningOut: push.disable)..start(),
           ),
         ],
         child: BlocBuilder<SettingsCubit, ThemeMode>(
@@ -186,7 +187,8 @@ class AuthGate extends StatelessWidget {
   }
 }
 
-/// Opens the asset a tapped price-alert notification was about.
+/// Shows notifications that arrive while the app is open, and opens the
+/// asset a tapped price-alert notification was about.
 class PushOpener extends StatefulWidget {
   const PushOpener({super.key, required this.child});
 
@@ -198,15 +200,20 @@ class PushOpener extends StatefulWidget {
 
 class _PushOpenerState extends State<PushOpener> {
   StreamSubscription<PushNote>? _sub;
+  StreamSubscription<PushNote>? _received;
+  OverlayEntry? _banner;
+  Timer? _bannerTimer;
 
   @override
   void initState() {
     super.initState();
     final push = context.read<PushRepository>();
     _sub = push.opened.listen(_open);
+    _received = push.received.listen(_show);
     push.initial().then((note) {
       // Let sign-in finish before opening a page over it.
-      if (note != null) Future.delayed(const Duration(seconds: 1), () => _open(note));
+      if (note != null)
+        Future.delayed(const Duration(seconds: 1), () => _open(note));
     });
   }
 
@@ -215,17 +222,120 @@ class _PushOpenerState extends State<PushOpener> {
     final nav = appNavigatorKey.currentState;
     if (asset == null || nav == null) return;
     if (context.read<AuthCubit>().state.status != AuthStatus.signedIn) return;
-    nav.push(MaterialPageRoute<void>(builder: (_) => AssetScreen(assetId: asset)));
+    nav.push(
+      MaterialPageRoute<void>(builder: (_) => AssetScreen(assetId: asset)),
+    );
+  }
+
+  /// A banner at the top for a few seconds, like the system's own.
+  void _show(PushNote note) {
+    final overlay = appNavigatorKey.currentState?.overlay;
+    if (overlay == null || (note.title ?? note.body ?? '').isEmpty) return;
+    _hide();
+    _banner = OverlayEntry(
+      builder: (context) => _PushBanner(
+        note: note,
+        onTap: () {
+          _hide();
+          _open(note);
+        },
+        onDismiss: _hide,
+      ),
+    );
+    overlay.insert(_banner!);
+    _bannerTimer = Timer(const Duration(seconds: 6), _hide);
+  }
+
+  void _hide() {
+    _bannerTimer?.cancel();
+    _banner?.remove();
+    _banner = null;
   }
 
   @override
   void dispose() {
     _sub?.cancel();
+    _received?.cancel();
+    _hide();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+class _PushBanner extends StatelessWidget {
+  const _PushBanner({
+    required this.note,
+    required this.onTap,
+    required this.onDismiss,
+  });
+
+  final PushNote note;
+  final VoidCallback onTap;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: Dismissible(
+            key: const ValueKey('push-banner'),
+            direction: DismissDirection.up,
+            onDismissed: (_) => onDismiss(),
+            child: Material(
+              elevation: 8,
+              color: scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      const DahabyLogo(size: 36),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (note.title != null)
+                              Text(
+                                note.title!,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            if (note.body != null)
+                              Text(
+                                note.body!,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Keeps [AppLang] (used by code with no context) on the chosen language.
