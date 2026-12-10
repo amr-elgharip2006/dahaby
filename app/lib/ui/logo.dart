@@ -17,14 +17,27 @@ class DahabyLogo extends StatelessWidget {
       image: true,
       child: CustomPaint(
         size: Size.square(size),
-        painter: const _LogoPainter(),
+        painter: const DahabyLogoPainter(),
       ),
     );
   }
 }
 
-class _LogoPainter extends CustomPainter {
-  const _LogoPainter();
+/// Paints the mark. The app icons use it too (tool/make_icons.dart):
+/// [cornerRadius] 0 gives the square iOS icon, and [background] false with an
+/// [inset] gives Android's adaptive foreground, which the launcher crops.
+class DahabyLogoPainter extends CustomPainter {
+  const DahabyLogoPainter({
+    this.background = true,
+    this.cornerRadius = 116,
+    this.inset = 0,
+  });
+
+  final bool background;
+  final double cornerRadius;
+
+  /// Share of each side left empty around the mark, 0 to 0.5.
+  final double inset;
 
   // Each bar is a trapezoid: centre x and top y.
   static const _bars = [Offset(256, 206), Offset(170, 312), Offset(342, 312)];
@@ -38,10 +51,17 @@ class _LogoPainter extends CustomPainter {
     canvas.scale(size.width / 512);
     const box = Rect.fromLTWH(0, 0, 512, 512);
 
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(box, const Radius.circular(116)),
-      Paint()..shader = Brand.goldGradient.createShader(box),
-    );
+    if (background) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(box, Radius.circular(cornerRadius)),
+        Paint()..shader = Brand.goldGradient.createShader(box),
+      );
+    }
+    if (inset > 0) {
+      canvas
+        ..translate(512 * inset, 512 * inset)
+        ..scale(1 - 2 * inset);
+    }
 
     // Fill plus a round-joined stroke of the same colour rounds the corners.
     final fill = Paint()..color = Brand.ink;
@@ -79,5 +99,8 @@ class _LogoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LogoPainter oldDelegate) => false;
+  bool shouldRepaint(DahabyLogoPainter oldDelegate) =>
+      oldDelegate.background != background ||
+      oldDelegate.cornerRadius != cornerRadius ||
+      oldDelegate.inset != inset;
 }
