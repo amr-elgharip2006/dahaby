@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:hive/hive.dart';
 
 import '../config.dart';
+import 'device_name.dart';
 
 /// Keeps the sign-in token on the device.
 abstract class TokenStore {
@@ -51,6 +52,8 @@ Dio apiDio(
       onRequest: (options, handler) {
         final token = tokens.read();
         if (token != null) options.headers['authorization'] = 'Bearer $token';
+        final device = currentDeviceName;
+        if (device != null) options.headers['x-device'] = device;
         handler.next(options);
       },
     ),
