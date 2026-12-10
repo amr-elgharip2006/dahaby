@@ -151,10 +151,19 @@ test('Layla knows who she is talking to', async () => {
 test('follow-up suggestions are split off the reply', async () => {
   const { splitSuggestions } = await import('../src/agent.js');
   assert.deepEqual(
-    splitSuggestions('الدهب ثابت النهارده.\n<<<\n- وريني حركة الشهر\n2. "حلل محفظتي"\n\n>>>'),
-    { text: 'الدهب ثابت النهارده.', suggestions: ['وريني حركة الشهر', 'حلل محفظتي'] },
+    splitSuggestions('الدهب ثابت النهارده.\n<<<\n- أشوفلك حركة الشهر؟ | وريني حركة الشهر\n2. "حلل محفظتي"\n\n>>>'),
+    {
+      text: 'الدهب ثابت النهارده.',
+      suggestions: [
+        { label: 'أشوفلك حركة الشهر؟', prompt: 'وريني حركة الشهر' },
+        { label: 'حلل محفظتي', prompt: 'حلل محفظتي' },
+      ],
+    },
   );
   assert.deepEqual(splitSuggestions('رد من غير اقتراحات'), { text: 'رد من غير اقتراحات', suggestions: [] });
   // Cut short before the closing marker.
-  assert.deepEqual(splitSuggestions('رد\n<<<\nأ\nب\nج\nد'), { text: 'رد', suggestions: ['أ', 'ب', 'ج'] });
+  assert.deepEqual(splitSuggestions('رد\n<<<\nأ\nب\nج\nد'), {
+    text: 'رد',
+    suggestions: ['أ', 'ب', 'ج'].map((s) => ({ label: s, prompt: s })),
+  });
 });
