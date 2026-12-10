@@ -24,6 +24,10 @@ abstract class PushChannel {
   Future<Map<String, Object?>?> register();
   Stream<Map<String, Object?>> get refreshes;
   Stream<PushNote> get opened;
+
+  /// Notifications that arrive while the app is open. Android does not show
+  /// these itself, so the app does.
+  Stream<PushNote> get received;
   Future<PushNote?> initial();
 }
 
@@ -38,6 +42,9 @@ class WaslaChannel implements PushChannel {
 
   @override
   Stream<PushNote> get opened => Wasla.onOpened.map(_note);
+
+  @override
+  Stream<PushNote> get received => Wasla.onMessage.map(_note);
 
   @override
   Future<PushNote?> initial() async {
@@ -109,6 +116,9 @@ class PushRepository {
   /// Taps on notifications while the app runs.
   Stream<PushNote> get opened => _channel?.opened ?? const Stream.empty();
 
+  /// Notifications that arrive while the app is open.
+  Stream<PushNote> get received => _channel?.received ?? const Stream.empty();
+
   /// The notification that opened the app, if it was one.
   Future<PushNote?> initial() async {
     try {
@@ -165,7 +175,11 @@ class PushRepository {
         : const [];
   }
 
-  Future<PriceAlert> addAlert(String asset, {required bool above, required double price}) async {
+  Future<PriceAlert> addAlert(
+    String asset, {
+    required bool above,
+    required double price,
+  }) async {
     final res = await _call(
       () => _dio.post<Map<String, dynamic>>(
         '/alerts',
@@ -185,7 +199,9 @@ class PushRepository {
       return await request();
     } on DioException catch (e) {
       final data = e.response?.data;
-      final msg = data is Map && data['error'] is String ? data['error'] as String : null;
+      final msg = data is Map && data['error'] is String
+          ? data['error'] as String
+          : null;
       throw PushException(msg ?? (e.response == null ? 'offline' : 'error'));
     }
   }
