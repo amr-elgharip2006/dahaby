@@ -17,6 +17,8 @@ class FakeChannel implements PushChannel {
   @override
   Stream<PushNote> get opened => const Stream.empty();
   @override
+  Stream<PushNote> get received => const Stream.empty();
+  @override
   Future<PushNote?> initial() async => null;
 }
 
@@ -35,45 +37,76 @@ Dio fakeDio(List<RequestOptions> seen, Object? Function(RequestOptions) reply) {
 }
 
 void main() {
-  test('registers the phone after sign-in, follows token refreshes, forgets it on sign-out', () async {
-    final seen = <RequestOptions>[];
-    final channel = FakeChannel({'provider': 'fcm', 'token': 'tok-1'});
-    final repo = PushRepository(fakeDio(seen, (_) => null), channel);
+  test(
+    'registers the phone after sign-in, follows token refreshes, forgets it on sign-out',
+    () async {
+      final seen = <RequestOptions>[];
+      final channel = FakeChannel({'provider': 'fcm', 'token': 'tok-1'});
+      final repo = PushRepository(fakeDio(seen, (_) => null), channel);
 
-    expect(await repo.enable('en'), isTrue);
-    expect(seen.single.method, 'PUT');
-    expect(seen.single.path, '/me/devices');
-    expect(seen.single.data, {'provider': 'fcm', 'token': 'tok-1', 'lang': 'en'});
+      expect(await repo.enable('en'), isTrue);
+      expect(seen.single.method, 'PUT');
+      expect(seen.single.path, '/me/devices');
+      expect(seen.single.data, {
+        'provider': 'fcm',
+        'token': 'tok-1',
+        'lang': 'en',
+      });
 
-    channel.refreshController.add({'provider': 'fcm', 'token': 'tok-2'});
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(seen.last.data['token'], 'tok-2');
+      channel.refreshController.add({'provider': 'fcm', 'token': 'tok-2'});
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(seen.last.data['token'], 'tok-2');
 
-    await repo.disable();
-    expect(seen.last.method, 'DELETE');
-    expect(seen.last.data, {'token': 'tok-2'});
-  });
+      await repo.disable();
+      expect(seen.last.method, 'DELETE');
+      expect(seen.last.data, {'token': 'tok-2'});
+    },
+  );
 
   test('no push channel, or none on this device: nothing is sent', () async {
     final seen = <RequestOptions>[];
-    expect(await PushRepository(fakeDio(seen, (_) => null), null).enable('ar'), isFalse);
-    expect(await PushRepository(fakeDio(seen, (_) => null), FakeChannel(null)).enable('ar'), isFalse);
+    expect(
+      await PushRepository(fakeDio(seen, (_) => null), null).enable('ar'),
+      isFalse,
+    );
+    expect(
+      await PushRepository(
+        fakeDio(seen, (_) => null),
+        FakeChannel(null),
+      ).enable('ar'),
+      isFalse,
+    );
     expect(seen, isEmpty);
   });
 
   test('reads and adds price alerts', () async {
     final seen = <RequestOptions>[];
     final repo = PushRepository(
-      fakeDio(seen, (o) => o.method == 'GET'
-          ? {
-              'alerts': [
-                {'id': 'a1', 'asset': 'gold21', 'op': 'below', 'price': 5000, 'firedAt': '2026-12-20T10:00:00Z'},
-                {'bad': true},
-              ],
-            }
-          : {
-              'alert': {'id': 'a2', 'asset': 'USD', 'op': 'above', 'price': 55.5, 'firedAt': null},
-            }),
+      fakeDio(
+        seen,
+        (o) => o.method == 'GET'
+            ? {
+                'alerts': [
+                  {
+                    'id': 'a1',
+                    'asset': 'gold21',
+                    'op': 'below',
+                    'price': 5000,
+                    'firedAt': '2026-12-20T10:00:00Z',
+                  },
+                  {'bad': true},
+                ],
+              }
+            : {
+                'alert': {
+                  'id': 'a2',
+                  'asset': 'USD',
+                  'op': 'above',
+                  'price': 55.5,
+                  'firedAt': null,
+                },
+              },
+      ),
       null,
     );
     final alerts = await repo.alerts();
