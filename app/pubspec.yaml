@@ -51,6 +51,7 @@ dependencies:
   sqflite: ^2.4.8
   path: ^1.9.1
   wasla: ^0.1.2
+  device_info_plus: ^13.3.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -64,6 +65,7 @@ dev_dependencies:
   bloc_test: ^10.0.0
   mocktail: ^1.0.5
   sqflite_common_ffi: ^2.4.8
+  flutter_launcher_icons: ^0.14.4
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -123,3 +125,19 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# App icons, drawn from the in-app logo by tool/make_icons_test.dart.
+flutter_launcher_icons:
+  android: "ic_launcher"
+  image_path_android: "assets/icon/icon_round.png"
+  adaptive_icon_background: "assets/icon/background.png"
+  adaptive_icon_foreground: "assets/icon/foreground.png"
+  adaptive_icon_monochrome: "assets/icon/foreground.png"
+  ios: true
+  image_path_ios: "assets/icon/icon.png"
+  remove_alpha_ios: true
+  web:
+    generate: true
+    image_path: "assets/icon/icon_round.png"
+    background_color: "#E9BE4C"
+    theme_color: "#C8961E"
