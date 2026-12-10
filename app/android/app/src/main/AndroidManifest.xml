@@ -2,7 +2,7 @@
     <!-- The app reads prices from the Dahaby backend. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="dahaby"
+        android:label="دهبي"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
