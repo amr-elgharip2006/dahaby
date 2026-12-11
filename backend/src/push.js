@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { cleanDeviceName } from './accounts.js';
 import { ASSET_BY_ID } from './assets.js';
 
 const PROVIDERS = new Set(['fcm', 'hms', 'apns']);
@@ -56,6 +57,8 @@ export class PushCenter {
         sent INTEGER NOT NULL
       );
     `);
+    const deviceColumns = new Set(this.db.prepare('PRAGMA table_info(devices)').all().map((c) => c.name));
+    if (!deviceColumns.has('model')) this.db.exec('ALTER TABLE devices ADD COLUMN model TEXT');
   }
 
   get enabled() {
@@ -65,7 +68,7 @@ export class PushCenter {
   // ---- Devices ----
 
   /** Saves what Wasla.init() returned in the app: { provider, token, env? }. */
-  saveDevice(userId, { provider, token, env } = {}, lang = 'ar') {
+  saveDevice(userId, { provider, token, env } = {}, lang = 'ar', model = null) {
     if (!PROVIDERS.has(provider)) throw new PushError(400, 'provider is fcm, hms or apns');
     if (typeof token !== 'string' || token.length < 8 || token.length > 4096) {
       throw new PushError(400, 'token is not valid');
@@ -74,13 +77,21 @@ export class PushCenter {
     // A token belongs to one phone: if someone else signs in on it, it moves to them.
     this.db
       .prepare(
-        `INSERT INTO devices (token, user_id, provider, env, lang, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?)
+        `INSERT INTO devices (token, user_id, provider, env, lang, model, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(token) DO UPDATE SET user_id = excluded.user_id,
            provider = excluded.provider, env = excluded.env, lang = excluded.lang,
-           updated_at = excluded.updated_at`,
+           model = COALESCE(excluded.model, devices.model), updated_at = excluded.updated_at`,
       )
-      .run(token, userId, provider, cleanEnv, lang === 'en' ? 'en' : 'ar', this.now().toISOString());
+      .run(
+        token,
+        userId,
+        provider,
+        cleanEnv,
+        lang === 'en' ? 'en' : 'ar',
+        cleanDeviceName(model),
+        this.now().toISOString(),
+      );
   }
 
   /** Forgets a device, e.g. when the user signs out on it. */
@@ -98,9 +109,17 @@ export class PushCenter {
   /** The user's phones for the admin: no tokens, just what and when. */
   devicesFor(userId) {
     return this.db
-      .prepare('SELECT provider, env, lang, updated_at FROM devices WHERE user_id = ? ORDER BY updated_at DESC')
+      .prepare(
+        'SELECT provider, env, lang, model, updated_at FROM devices WHERE user_id = ? ORDER BY updated_at DESC',
+      )
       .all(userId)
-      .map((r) => ({ provider: r.provider, env: r.env ?? null, lang: r.lang, updatedAt: r.updated_at }));
+      .map((r) => ({
+        provider: r.provider,
+        env: r.env ?? null,
+        lang: r.lang,
+        model: r.model ?? null,
+        updatedAt: r.updated_at,
+      }));
   }
 
   // ---- Price alerts ----
