@@ -54,17 +54,6 @@ const prices = new PriceService({
 await prices.start();
 prices.on('change', (snap) => push.checkPrices(snap).catch((e) => log(`alerts: ${e.message}`)));
 
-const agent = env.ANTHROPIC_API_KEY
-  ? new DahabyAgent({
-      prices,
-      history,
-      apiKey: env.ANTHROPIC_API_KEY,
-      model: env.CLAUDE_MODEL || 'claude-opus-5-5',
-      effort: env.CLAUDE_EFFORT || 'medium',
-      log,
-    })
-  : null;
-
 const longHistory = new LongHistory({
   file: path.join(dataDir, 'long-history.json'),
   log: (m) => console.warn(m),
@@ -73,6 +62,18 @@ const longHistory = new LongHistory({
 longHistory.refresh().catch(() => {});
 const longTimer = setInterval(() => longHistory.refresh().catch(() => {}), 24 * 60 * 60_000);
 longTimer.unref();
+
+const agent = env.ANTHROPIC_API_KEY
+  ? new DahabyAgent({
+      prices,
+      history,
+      longHistory,
+      apiKey: env.ANTHROPIC_API_KEY,
+      model: env.CLAUDE_MODEL || 'claude-opus-5-5',
+      effort: env.CLAUDE_EFFORT || 'medium',
+      log,
+    })
+  : null;
 
 const app = buildApp({
   prices,
