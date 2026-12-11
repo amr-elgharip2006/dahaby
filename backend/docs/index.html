@@ -4,173 +4,631 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>دهبي · توثيق الـ API</title>
+<meta name="description" content="توثيق API دهبي: أسعار الذهب والفضة والعملات في مصر، الحسابات، المحفظة، التنبيهات، والمساعدة ليلى.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='1' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23F6DC8C'/%3E%3Cstop offset='.5' stop-color='%23E9BE4C'/%3E%3Cstop offset='1' stop-color='%23C99416'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='116' fill='url(%23g)'/%3E%3Cg fill='%232B1F00' stroke='%232B1F00' stroke-width='24' stroke-linejoin='round'%3E%3Cpath d='M192 282 L320 282 L294 218 L218 218 Z'/%3E%3Cpath d='M106 388 L234 388 L208 324 L132 324 Z'/%3E%3Cpath d='M278 388 L406 388 L380 324 L304 324 Z'/%3E%3C/g%3E%3C/svg%3E">
 <style>
   @font-face { font-family: Cairo; src: url(/admin/fonts/Cairo-Regular.ttf); font-weight: 400; }
   @font-face { font-family: Cairo; src: url(/admin/fonts/Cairo-Bold.ttf); font-weight: 700; }
   :root {
-    --bg: #07090f; --panel: rgba(255,255,255,.045); --line: rgba(255,255,255,.09);
-    --text: #eef1f7; --muted: #8e99ad; --gold: #e8b84a; --gain: #2fd28a; --blue: #60a5fa; --loss: #ff5c5c;
+    --bg: #0a0c12; --side: #0d1018; --panel: #121621; --panel2: #171c29; --line: #232a3a; --line2: #2c3447;
+    --text: #e9edf5; --muted: #8b95a8; --dim: #5f6a7f;
+    --gold: #e8b84a; --gold2: #f6dc8c; --ink: #2b1f00;
+    --get: #5aa9ff; --post: #31d68f; --put: #f0b94a; --del: #ff6b6b;
+    --code: #0b0e15; --radius: 14px;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; font-family: Cairo, system-ui, sans-serif; color: var(--text); background: var(--bg); line-height: 1.7;
-    background-image: radial-gradient(900px 500px at 85% -10%, rgba(232,184,74,.14), transparent 60%);
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body { margin: 0; font: 15px/1.75 Cairo, system-ui, sans-serif; color: var(--text); background: var(--bg); }
+  a { color: var(--gold); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--mono); font-size: .86em; direction: ltr; unicode-bidi: isolate;
+    background: var(--panel2); border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; }
+  [hidden] { display: none !important; }
+
+  /* Top bar */
+  .top { position: sticky; top: 0; z-index: 20; height: 60px; display: flex; align-items: center; gap: 14px;
+    padding: 0 20px; background: rgba(10,12,18,.82); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--text); font-size: 17px; }
+  .brand:hover { text-decoration: none; }
+  .brand svg { width: 30px; height: 30px; }
+  .brand small { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .top .grow { flex: 1; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 99px; padding: 3px 12px; background: var(--panel); }
+  .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+  .status.up i { background: var(--post); box-shadow: 0 0 8px var(--post); }
+  .status.down i { background: var(--del); }
+  .base { font-family: var(--mono); font-size: 13px; direction: ltr; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 8px; padding: 3px 10px; background: var(--panel); }
+  .menu { display: none; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 8px;
+    width: 38px; height: 34px; font-size: 18px; cursor: pointer; }
+
+  /* Layout */
+  .wrap { display: grid; grid-template-columns: 270px minmax(0, 1fr); }
+  aside { position: sticky; top: 60px; height: calc(100vh - 60px); overflow-y: auto; padding: 18px 14px 40px;
+    background: var(--side); border-inline-end: 1px solid var(--line); }
+  .search { width: 100%; font: inherit; font-size: 14px; color: var(--text); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; outline: none; }
+  .search:focus { border-color: var(--gold); }
+  .group { margin-top: 18px; }
+  .group h6 { margin: 0 0 4px; padding: 0 8px; font-size: 12px; color: var(--dim); font-weight: 700; }
+  .group a { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; color: var(--muted);
+    font-size: 13.5px; }
+  .group a:hover { background: var(--panel); color: var(--text); text-decoration: none; }
+  .group a.on { background: var(--panel2); color: var(--text); }
+  .group a .m { min-width: 46px; text-align: center; }
+  .group a span.p { font-family: var(--mono); font-size: 12.5px; direction: ltr; unicode-bidi: isolate; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .none { color: var(--dim); font-size: 13px; padding: 10px 8px; display: none; }
+
+  main { padding: 34px 44px 100px; max-width: 1180px; }
+  .hero h1 { font-size: 34px; line-height: 1.3; margin: 0 0 10px; }
+  .hero h1 em { font-style: normal; background: linear-gradient(90deg, var(--gold2), var(--gold)); -webkit-background-clip: text;
+    background-clip: text; color: transparent; }
+  .hero p { color: var(--muted); font-size: 16.5px; max-width: 720px; margin: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 26px 0 8px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .card b { display: block; margin-bottom: 4px; }
+  .card span { color: var(--muted); font-size: 13.5px; }
+
+  h2.sec { font-size: 22px; margin: 56px 0 6px; padding-top: 6px; }
+  .sec-lead { color: var(--muted); margin: 0 0 18px; max-width: 760px; }
+  .prose { max-width: 780px; }
+  .prose p { margin: 8px 0; }
+  .narrow { max-width: 780px; }
+
+  /* Endpoint */
+  .ep { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px; padding: 30px 0;
+    border-top: 1px solid var(--line); }
+  .ep h3 { margin: 0 0 6px; font-size: 18px; }
+  .sig { display: inline-flex; align-items: center; gap: 10px; direction: ltr; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 6px 10px; margin: 2px 0 10px; max-width: 100%; }
+  .sig .p { font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere; }
+  .sig .p b { color: var(--gold); font-weight: 400; }
+  .m { font: 700 11.5px var(--mono); padding: 2px 7px; border-radius: 6px; }
+  .m.GET { color: var(--get); background: rgba(90,169,255,.12); }
+  .m.POST { color: var(--post); background: rgba(49,214,143,.12); }
+  .m.PUT, .m.PATCH { color: var(--put); background: rgba(240,185,74,.12); }
+  .m.DELETE { color: var(--del); background: rgba(255,107,107,.12); }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .badge { font-size: 12px; border-radius: 99px; padding: 1px 10px; border: 1px solid var(--line2); color: var(--muted); }
+  .badge.auth { color: var(--gold); border-color: rgba(232,184,74,.35); }
+  .badge.admin { color: var(--del); border-color: rgba(255,107,107,.35); }
+  .badge.open { color: var(--post); border-color: rgba(49,214,143,.35); }
+  .desc { color: #c5ccd9; }
+  .desc p { margin: 6px 0; }
+  h4 { font-size: 13px; color: var(--muted); margin: 20px 0 8px; font-weight: 700; }
+  table.params { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.params td { padding: 9px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  table.params td:first-child { width: 38%; padding-inline-end: 12px; }
+  .pname { font-family: var(--mono); font-size: 13px; direction: ltr; unicode-bidi: isolate; color: var(--text); }
+  .ptype { font-family: var(--mono); font-size: 12px; color: var(--dim); direction: ltr; unicode-bidi: isolate; }
+  .req { font-size: 11px; color: var(--del); margin-inline-start: 6px; }
+  .pdesc { color: var(--muted); }
+  ul.errs { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+  ul.errs li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); color: var(--muted); }
+  ul.errs li code { flex: none; }
+
+  /* Code panels */
+  .side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 76px; align-self: start; min-width: 0; }
+  .panel { background: var(--code); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; direction: ltr; }
+  .bar { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .bar .title { font: 12px Cairo, sans-serif; color: var(--muted); padding: 0 6px; }
+  .tab { font: 12.5px Cairo, sans-serif; color: var(--muted); background: none; border: 0; padding: 3px 10px; border-radius: 7px; cursor: pointer; }
+  .tab.on { color: var(--text); background: var(--panel2); }
+  .bar .sp { flex: 1; }
+  .btn { font: 12.5px Cairo, sans-serif; color: var(--muted); background: none; border: 1px solid var(--line2);
+    padding: 2px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { color: var(--text); border-color: var(--muted); }
+  .btn.try { color: var(--ink); background: linear-gradient(90deg, var(--gold2), var(--gold)); border: 0; font-weight: 700; }
+  .btn.try:hover { filter: brightness(1.08); }
+  pre { margin: 0; padding: 14px 16px; overflow: auto; max-height: 420px; font: 12.8px/1.65 var(--mono); color: #d5dae4; }
+  .status-code { font: 12px var(--mono); padding: 1px 8px; border-radius: 6px; }
+  .status-code.ok { color: var(--post); background: rgba(49,214,143,.12); }
+  .status-code.bad { color: var(--del); background: rgba(255,107,107,.12); }
+  .live { font: 11.5px Cairo, sans-serif; color: var(--post); padding: 0 6px; }
+  .t-k { color: #9cc7ff; } .t-s { color: #a8e6a1; } .t-n { color: #f5c26b; } .t-b { color: #f592c3; } .t-c { color: var(--dim); }
+
+  /* Objects */
+  .obj { border-top: 1px solid var(--line); padding: 26px 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px; }
+  .obj h3 { margin: 0 0 6px; font-size: 18px; }
+
+  footer { color: var(--dim); font-size: 13px; border-top: 1px solid var(--line); margin-top: 50px; padding-top: 20px; }
+
+  @media (max-width: 1100px) {
+    .ep, .obj { grid-template-columns: 1fr; }
+    .side { position: static; }
   }
-  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 80px; }
-  header { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
-  .logo { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; font-weight: 700;
-    background: linear-gradient(225deg, #f6dc8c, #e9be4c 50%, #c99416); color: #2b1f00; }
-  h1 { margin: 0; font-size: 24px; }
-  .lead { color: var(--muted); margin: 6px 0 22px; }
-  .status { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
-  .status i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; }
-  .status.up i { background: var(--gain); box-shadow: 0 0 10px var(--gain); }
-  nav { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 8px; }
-  nav a { color: var(--text); text-decoration: none; font-size: 13px; padding: 4px 12px; border-radius: 99px;
-    border: 1px solid var(--line); background: var(--panel); }
-  nav a:hover { border-color: var(--gold); }
-  section { margin-top: 30px; }
-  h2 { font-size: 18px; margin: 0 0 4px; }
-  section > p { color: var(--muted); margin: 0 0 12px; font-size: 14px; }
-  .ep { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; }
-  .ep .line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; direction: ltr; justify-content: flex-end; }
-  .m { font: 700 12px ui-monospace, Menlo, monospace; padding: 2px 8px; border-radius: 7px; }
-  .GET { background: rgba(96,165,250,.15); color: var(--blue); }
-  .POST { background: rgba(47,210,138,.15); color: var(--gain); }
-  .PUT, .PATCH { background: rgba(232,184,74,.15); color: var(--gold); }
-  .DELETE { background: rgba(255,92,92,.15); color: var(--loss); }
-  code, pre { font-family: ui-monospace, Menlo, monospace; font-size: 13px; direction: ltr; unicode-bidi: isolate; }
-  .path { font-size: 14px; }
-  .tag { font-size: 11.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 0 8px; }
-  .ep .d { color: var(--muted); font-size: 14px; margin-top: 6px; }
-  pre { background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
-    overflow-x: auto; margin: 10px 0 0; text-align: left; }
-  a { color: var(--gold); }
-  footer { color: var(--muted); font-size: 13px; margin-top: 40px; }
+  @media (max-width: 820px) {
+    .wrap { grid-template-columns: 1fr; }
+    aside { position: fixed; top: 60px; bottom: 0; right: 0; width: 290px; z-index: 30; transform: translateX(105%);
+      transition: transform .2s; box-shadow: -20px 0 40px rgba(0,0,0,.5); }
+    aside.open { transform: none; }
+    .menu { display: block; }
+    .base { display: none; }
+    main { padding: 24px 18px 80px; }
+    .hero h1 { font-size: 26px; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <div class="logo">د</div>
-    <div>
-      <h1>دهبي · API</h1>
-      <span class="status" id="status"><i></i><span>بيتأكد من السيرفر…</span></span>
+<div class="top">
+  <button class="menu" id="menu" aria-label="القائمة">☰</button>
+  <a class="brand" href="#intro">
+    <svg viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="lg" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6DC8C"/><stop offset=".5" stop-color="#E9BE4C"/><stop offset="1" stop-color="#C99416"/></linearGradient></defs><rect width="512" height="512" rx="116" fill="url(#lg)"/><g fill="#2B1F00" stroke="#2B1F00" stroke-width="24" stroke-linejoin="round"><path d="M192 282 L320 282 L294 218 L218 218 Z"/><path d="M106 388 L234 388 L208 324 L132 324 Z"/><path d="M278 388 L406 388 L380 324 L304 324 Z"/></g><path d="M388 98 L399.44 138.56 L440 150 L399.44 161.44 L388 202 L376.56 161.44 L336 150 L376.56 138.56 Z" fill="#fff"/></svg>
+    دهبي <small>API</small>
+  </a>
+  <span class="grow"></span>
+  <span class="base" id="baseUrl"></span>
+  <span class="status" id="status"><i></i><span>بيتأكد من السيرفر…</span></span>
+</div>
+
+<div class="wrap">
+  <aside id="aside">
+    <input class="search" id="search" type="search" placeholder="دوّر في الـ API…   /" autocomplete="off">
+    <nav id="nav"></nav>
+    <div class="none" id="none">مفيش حاجة بالاسم ده.</div>
+  </aside>
+
+  <main id="main">
+    <section class="hero" id="intro">
+      <h1>API <em>دهبي</em></h1>
+      <p>أسعار الذهب والفضة والعملات في مصر لحظة بلحظة، وحسابات المستخدمين ومحافظهم، وتنبيهات الأسعار، والمساعدة الذكية ليلى. ده نفس الـ API اللي التطبيق ولوحة الأدمن شغالين عليه.</p>
+      <div class="cards">
+        <div class="card"><b>JSON في كل حاجة</b><span>الطلبات والردود JSON بـ UTF-8، والتواريخ ISO 8601 بتوقيت UTC.</span></div>
+        <div class="card"><b>الأسعار بالجنيه</b><span>الذهب والفضة للجرام، والعملات للوحدة. بتتحدث كل دقيقة تقريباً.</span></div>
+        <div class="card"><b>الأسعار مفتوحة</b><span>الأسعار والتاريخ من غير تسجيل. الحساب والمحفظة وليلى محتاجين توكن.</span></div>
+      </div>
+    </section>
+
+    <h2 class="sec" id="start">البداية</h2>
+    <div class="prose"><p>العنوان الأساسي لكل الطلبات:</p></div>
+    <div class="panel narrow"><div class="bar"><span class="title">Base URL</span><span class="sp"></span><button class="btn" data-copy>نسخ</button></div><pre id="basePre"></pre></div>
+    <div class="prose" style="margin-top:16px"><p>أسرع طلب تجربه: الأسعار الحالية، ومش محتاج غير <code>curl</code>.</p></div>
+    <div class="panel narrow"><div class="bar"><span class="title">Terminal</span><span class="sp"></span><button class="btn" data-copy>نسخ</button></div><pre id="quickPre"></pre></div>
+
+    <h2 class="sec" id="auth">تسجيل الدخول</h2>
+    <div class="prose">
+      <p>سجّل حساب بـ <a href="#ep-register"><code>POST /auth/register</code></a> أو ادخل بـ <a href="#ep-login"><code>POST /auth/login</code></a>. الرد فيه <code>token</code>، ابعته في كل طلب محتاج حساب:</p>
     </div>
-  </header>
-  <p class="lead">أسعار الدهب والفضة والعملات بالجنيه المصري لايف، والحسابات، والمحفظة، وتنبيهات الأسعار، والمساعدة ليلى.
-    كل الردود JSON. العنوان: <code id="base"></code></p>
+    <div class="panel narrow"><div class="bar"><span class="title">Header</span></div><pre>Authorization: Bearer &lt;token&gt;</pre></div>
+    <div class="prose">
+      <p>التوكن صالح <b>90 يوم</b>، وبيتلغي لما المستخدم يخرج، أو يغيّر الباسورد (إلا التوكن اللي غيّر بيه)، أو الأدمن يوقف الحساب. السيرفر بيحفظ بصمته بس (SHA-256)، مش التوكن نفسه.</p>
+    </div>
+    <h4>هيدرز اختيارية</h4>
+    <table class="params narrow">
+      <tr><td><span class="pname">X-Device</span></td><td class="pdesc">اسم الجهاز، زي <code>Xiaomi Redmi Note 9 Pro, Android 12</code>. بيظهر للأدمن جنب كل جلسة دخول. لحد 80 حرف.</td></tr>
+      <tr><td><span class="pname">X-App-Key</span></td><td class="pdesc">لطلبات ليلى بس، ولو السيرفر متظبط بـ <code>APP_KEY</code>.</td></tr>
+    </table>
 
-  <nav>
-    <a href="#prices">الأسعار</a><a href="#auth">الحساب</a><a href="#portfolio">المحفظة</a>
-    <a href="#push">الإشعارات</a><a href="#ai">ليلى</a><a href="#admin">الأدمن</a>
-  </nav>
+    <h2 class="sec" id="errors">الأخطاء والحدود</h2>
+    <div class="prose"><p>أي خطأ بيرجع بكود HTTP مناسب وجسم بالشكل ده. <code>code</code> ثابت تقدر تعتمد عليه في الكود، و<code>error</code> شرح بالإنجليزي للمطوّر.</p></div>
+    <div class="panel narrow"><div class="bar"><span class="title">401 Unauthorized</span></div><pre id="errPre"></pre></div>
+    <table class="params narrow" style="margin-top:14px">
+      <tr><td><code>400</code></td><td class="pdesc">الطلب ناقص أو فيه قيمة غلط، أو الجسم مش JSON.</td></tr>
+      <tr><td><code>401</code></td><td class="pdesc">مش مسجّل دخول، أو التوكن انتهى (<code>signed_out</code>).</td></tr>
+      <tr><td><code>403</code></td><td class="pdesc">الحساب موقوف (<code>disabled</code>)، أو الطلب للأدمن بس (<code>not_admin</code>).</td></tr>
+      <tr><td><code>404</code></td><td class="pdesc">مش موجود.</td></tr>
+      <tr><td><code>429</code></td><td class="pdesc">طلبات كتير. الدخول والتسجيل: 20 محاولة كل 15 دقيقة. ليلى: 20 سؤال في الساعة لكل مستخدم.</td></tr>
+      <tr><td><code>503</code></td><td class="pdesc">الخدمة مش جاهزة: الأسعار لسه بتتحمّل، أو ليلى أو الإشعارات مقفولين على السيرفر.</td></tr>
+    </table>
 
-  <section id="auth-note">
-    <h2>الدخول</h2>
-    <p>اللي عليه <span class="tag">حساب</span> محتاج الهيدر ده بالتوكن اللي بيرجع من التسجيل أو الدخول:</p>
-    <pre>Authorization: Bearer &lt;token&gt;</pre>
-  </section>
+    <div id="sections"></div>
 
-  <section id="prices">
-    <h2>الأسعار</h2>
-    <p>مفتوحة لأي حد من غير حساب.</p>
-    <div id="ep-prices"></div>
-    <pre>const ws = new WebSocket('wss://api.todix.cloud/ws');
-ws.onmessage = (e) => console.log(JSON.parse(e.data)); // نفس شكل /prices، مع كل تغيير</pre>
-  </section>
+    <h2 class="sec" id="objects">الكائنات</h2>
+    <p class="sec-lead">الأشكال اللي بتتكرر في الردود.</p>
+    <div id="objectsBox"></div>
 
-  <section id="auth"><h2>الحساب</h2><div id="ep-auth"></div></section>
-  <section id="portfolio"><h2>المحفظة</h2><div id="ep-portfolio"></div></section>
-  <section id="push">
-    <h2>الإشعارات (وصلة)</h2>
-    <p>الأبلكيشن بيبعت اللي رجّعه <code>Wasla.init()</code> زي ما هو، والسيرفر يبعت من خلال Firebase.</p>
-    <div id="ep-push"></div>
-  </section>
-  <section id="ai">
-    <h2>ليلى</h2>
-    <p>بتشرح الأرقام وبتعرض سيناريوهات، وما بتنصحش بشرا أو بيع. ليها حد أسئلة في الساعة وفي اليوم.</p>
-    <div id="ep-ai"></div>
-  </section>
-  <section id="admin">
-    <h2>الأدمن</h2>
-    <p>لحسابات الأدمن بس. اللوحة نفسها على <a href="https://app.todix.cloud">app.todix.cloud</a>.</p>
-    <div id="ep-admin"></div>
-  </section>
-
-  <footer>دهبي · الكود على <a href="https://github.com/amr-elgharip2006/dahaby">GitHub</a></footer>
-</main>
+    <footer>دهبي · مشروع جامعي مفتوح المصدر (MIT) · <a href="https://github.com/amr-elgharip2006/dahaby">GitHub</a> · لوحة الأدمن على <a href="https://app.todix.cloud">app.todix.cloud</a><br>الأسعار للمعرفة مش نصيحة استثمارية.</footer>
+  </main>
+</div>
 
 <script>
-const E = {
-  prices: [
-    ['GET', '/health', 'السيرفر شغال؟ وفيه أسعار؟ والمساعدة شغالة؟'],
-    ['GET', '/assets', 'كل الأصول: الدهب بعياراته، الفضة، والعملات.'],
-    ['GET', '/prices', 'آخر الأسعار: شرا وبيع ومرجع لكل أصل، وسعر الأوقية والدولار.'],
-    ['GET', '/history?asset=gold21&days=30', 'سعر كل يوم لأصل واحد (من 2 لـ 3650 يوم).'],
-    ['GET', '/history/long?asset=gold21', 'سعر كل أسبوع من مارس 2024.'],
-    ['GET', '/spark?days=30', 'سلسلة صغيرة لكل الأصول، للرسومات الصغيرة.'],
-    ['WS', '/ws', 'الأسعار لايف: بيبعت لقطة أول ما تتوصل ومع كل تغيير.'],
-  ],
-  auth: [
-    ['POST', '/auth/register', 'حساب جديد.', '{ "email", "password" (8+), "name", "gender": "m" | "f" }'],
-    ['POST', '/auth/login', 'دخول، بيرجّع { user, token }.', '{ "email", "password" }'],
-    ['POST', '/auth/logout', 'خروج من الجهاز ده.', null, true],
-    ['GET', '/me', 'بيانات الحساب.', null, true],
-    ['PATCH', '/me', 'تغيير الاسم أو الوش أو النوع.', '{ "name"?, "avatar"?, "gender"? }', true],
-    ['PUT', '/me/photo', 'صورة البروفايل.', '{ "data": "<base64>" }', true],
-    ['DELETE', '/me/photo', 'مسح الصورة.', null, true],
-    ['POST', '/me/password', 'تغيير الباسورد.', '{ "current", "next" }', true],
-    ['DELETE', '/me', 'مسح الحساب نهائياً.', null, true],
-  ],
-  portfolio: [
-    ['GET', '/portfolio', 'المحفظة المحفوظة.', null, true],
-    ['PUT', '/portfolio', 'حفظ المحفظة كلها.', '{ "holdings": [{ "id", "assetId", "quantity", "buyPriceEgp"?, "boughtOn"?, "note"? }] }', true],
-  ],
-  push: [
-    ['PUT', '/me/devices', 'تسجيل الموبايل للإشعارات.', '{ "provider": "fcm" | "hms" | "apns", "token", "env"?, "lang": "ar" | "en" }', true],
-    ['DELETE', '/me/devices', 'إلغاء الموبايل (عند الخروج).', '{ "token" }', true],
-    ['GET', '/alerts', 'تنبيهات الأسعار.', null, true],
-    ['POST', '/alerts', 'تنبيه جديد، بيتبعت مرة واحدة لما السعر يعدّي.', '{ "asset": "gold21", "op": "above" | "below", "price": 6000 }', true],
-    ['DELETE', '/alerts/:id', 'مسح تنبيه.', null, true],
-  ],
-  ai: [
-    ['POST', '/ai/agent', 'محادثة مع ليلى.', '{ "messages": [{ "role", "content" }], "lang": "ar" | "en" }', true],
-    ['POST', '/ai/summary', 'ملخص المحفظة.', '{ "lang" }', true],
-    ['POST', '/ai/analysis', 'تحليل المحفظة بسيناريوهات.', '{ "lang" }', true],
-  ],
-  admin: [
-    ['GET', '/api/admin/overview', 'الأرقام وحالة الخدمات.', null, true],
-    ['GET', '/api/admin/users?q=&limit=&offset=', 'المستخدمين.', null, true],
-    ['GET', '/api/admin/users/:id', 'كل حاجة عن مستخدم.', null, true],
-    ['POST', '/api/admin/users/:id/disable', 'إيقاف أو فك إيقاف.', '{ "disabled": true | false }', true],
-    ['DELETE', '/api/admin/users/:id', 'مسح مستخدم.', null, true],
-    ['POST', '/api/admin/push', 'إشعار لكل المستخدمين.', '{ "title", "body" }', true],
-    ['POST', '/api/admin/users/:id/push', 'إشعار لمستخدم واحد.', '{ "title", "body" }', true],
-    ['GET', '/api/admin/push/log', 'الإشعارات اللي اتبعتت.', null, true],
-  ],
-};
+// Served by the backend itself, so its own origin is the API. Opened from a
+// file or another host, the docs point at the live server.
+const BASE = /^https?:$/.test(location.protocol) && document.querySelector('meta[name=description]') && location.pathname.match(/^\/(docs)?$/)
+  ? location.origin : 'https://api.todix.cloud';
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-for (const [group, list] of Object.entries(E)) {
-  const box = document.getElementById('ep-' + group);
-  for (const [method, path, desc, body, auth] of list) {
-    const ep = el('div', 'ep');
-    const line = el('div', 'line');
-    if (auth) line.append(el('span', 'tag', 'حساب'));
-    line.append(el('code', 'path', path), el('span', 'm ' + (method === 'WS' ? 'GET' : method), method));
-    ep.append(line, el('div', 'd', desc));
-    if (body) ep.append(el('pre', null, body));
-    box.append(ep);
-  }
+// ---- The API, as data ----------------------------------------------------
+const P = (name, type, desc, required) => ({ name, type, desc, required });
+const ASSET_IDS = 'gold24, gold21, gold18, goldPound, silver999, silver925, USD, EUR, GBP, SAR, AED, KWD, QAR, OMR, BHD, JOD, CAD, AUD, CNY';
+const USER = { id: '3f1f56d4-…', email: 'sara@example.com', name: 'سارة', isAdmin: false, avatar: 'c4', photo: null, gender: 'f' };
+
+const GROUPS = [
+  {
+    id: 'market', title: 'السوق', lead: 'الأسعار والتاريخ. مفتوحين للكل من غير تسجيل دخول، وتقدر تجربهم من هنا على السيرفر الحقيقي بزرار «جرّب».',
+    eps: [
+      { id: 'prices', m: 'GET', path: '/prices', title: 'الأسعار الحالية', live: true,
+        desc: '<p>آخر أسعار لكل الأصول بالجنيه المصري، ومعاها سعر الأوقية عالمياً وسعر الدولار الرسمي.</p><p>لكل أصل <a href="#obj-quote"><code>Quote</code></a>: <code>buy</code> اللي هتدفعه لو اشتريت، <code>sell</code> اللي التاجر أو البنك هيدفعهولك لو بعت، <code>ref</code> السعر العالمي أو الرسمي، و<code>prev</code> سعر البيع امبارح.</p><p>الذهب والفضة: أحسن سعر عند التجار. العملات: السعر المرجعي للبنوك.</p>',
+        errors: [['503', 'الأسعار لسه بتتحمّل بعد تشغيل السيرفر.']],
+        res: { updatedAt: '2026-12-20T21:36:07.384Z', usdEgp: 54.15, world: { goldOunceUsd: 3657.75, silverOunceUsd: 42.9065, asOf: '2026-12-20T21:36:02Z' }, localAsOf: '2026-12-20T20:57:00.000Z', assets: { gold21: { buy: 5800, sell: 5782.9, ref: 5572, prev: 5782.9 }, USD: { buy: 54.16, sell: 54.02, ref: 54.15, prev: 54.08 } } } },
+      { id: 'assets', m: 'GET', path: '/assets', title: 'الأصول', live: true,
+        desc: '<p>كل الأصول اللي التطبيق بيتابعها، بأسمائها بالعربي والإنجليزي ووحدتها. استخدم <code>id</code> في باقي الطلبات.</p>',
+        res: { assets: [{ id: 'gold21', kind: 'gold', nameAr: 'ذهب عيار 21', nameEn: 'Gold 21K', unit: 'g' }, { id: 'USD', kind: 'currency', nameAr: 'دولار أمريكي', nameEn: 'US Dollar', unit: 'USD' }] } },
+      { id: 'history', m: 'GET', path: '/history', title: 'تاريخ السعر', live: true, query: '?asset=gold21&days=7',
+        params: [P('asset', 'string', 'الأصل. الافتراضي <code>gold21</code>. شوف <a href="#obj-asset">Asset</a>.'), P('days', 'integer', 'من 2 لـ 3650. الافتراضي 30.')],
+        desc: '<p>سعر كل يوم: آخر سعر شراء وبيع ومرجعي في اليوم ده، من الأقدم للأحدث.</p>',
+        errors: [['400', 'الأصل مش معروف.']],
+        res: { asset: 'gold21', points: [{ date: '2026-12-19', buy: 5800, sell: 5782.9, ref: 5571.5 }, { date: '2026-12-20', buy: 5800, sell: 5782.9, ref: 5572 }] } },
+      { id: 'spark', m: 'GET', path: '/spark', title: 'خطوط صغيرة لكل الأصول', live: true, query: '?days=7',
+        params: [P('days', 'integer', 'من 2 لـ 365. الافتراضي 30.')],
+        desc: '<p>أسعار البيع اليومية لكل الأصول في طلب واحد، للرسومات الصغيرة جنب كل صف في شاشة السوق.</p>',
+        res: { days: 7, assets: { gold21: [5844, 5830, 5815, 5800, 5782.9], USD: [54.33, 54.33, 54.08, 54.02] } } },
+      { id: 'history-long', m: 'GET', path: '/history/long', title: 'التاريخ الطويل', live: true, query: '?asset=USD',
+        params: [P('asset', 'string', 'الأصل.', true)],
+        desc: '<p>سعر أسبوعي من مارس 2024 لحد النهارده، بالسعر الرسمي أو العالمي. لصفحة تاريخ السوق.</p>',
+        errors: [['400', 'الأصل مش معروف.']],
+        res: { asset: 'USD', basis: 'official or world price', points: [{ date: '2024-03-02', value: 30.86 }, { date: '2024-03-09', value: 49.41 }] } },
+      { id: 'health', m: 'GET', path: '/health', title: 'حالة السيرفر', live: true,
+        desc: '<p>للمراقبة: السيرفر شغال؟ الأسعار جاهزة؟ ليلى متظبطة؟</p>',
+        res: { ok: true, hasPrices: true, assistant: true } },
+    ],
+  },
+  {
+    id: 'account', title: 'الحساب', lead: 'التسجيل والدخول وبيانات المستخدم. الصورة إما وش جاهز (<code>avatar</code>) أو صورة يرفعها (<code>photo</code>).',
+    eps: [
+      { id: 'register', m: 'POST', path: '/auth/register', title: 'حساب جديد',
+        body: [P('email', 'string', '', true), P('password', 'string', '8 حروف على الأقل.', true), P('name', 'string', 'لحد 60 حرف.', true), P('gender', '"m" | "f"', 'عشان ليلى تكلمه بالصيغة الصح.')],
+        desc: '<p>بيعمل الحساب ويسجّل الدخول على طول، فالرد فيه التوكن.</p>',
+        errors: [['400', '<code>bad_email</code> أو <code>weak_password</code> أو <code>bad_name</code>.'], ['409', '<code>email_taken</code>: الإيميل متسجل قبل كده.'], ['429', '<code>too_many</code>.']],
+        reqBody: { email: 'sara@example.com', password: 'a-long-password', name: 'سارة', gender: 'f' },
+        status: 201, res: { user: { ...USER, avatar: null }, token: 'k3J9…' } },
+      { id: 'login', m: 'POST', path: '/auth/login', title: 'تسجيل الدخول',
+        body: [P('email', 'string', '', true), P('password', 'string', '', true)],
+        desc: '<p>بيبدأ جلسة جديدة على الجهاز ده. ابعت <code>X-Device</code> عشان الأدمن يعرف الحساب داخل منين.</p>',
+        errors: [['401', '<code>bad_credentials</code>: الإيميل أو الباسورد غلط.'], ['403', '<code>disabled</code>: الحساب موقوف.'], ['429', '<code>too_many</code>.']],
+        reqBody: { email: 'sara@example.com', password: 'a-long-password' },
+        res: { user: USER, token: 'k3J9…' } },
+      { id: 'logout', m: 'POST', path: '/auth/logout', title: 'تسجيل الخروج', auth: true,
+        desc: '<p>بيلغي التوكن اللي في الطلب بس، والأجهزة التانية بتفضل داخلة.</p>', status: 204 },
+      { id: 'me', m: 'GET', path: '/me', title: 'المستخدم الحالي', auth: true,
+        desc: '<p>بيانات صاحب التوكن، شوف <a href="#obj-user">User</a>.</p>', res: { user: USER } },
+      { id: 'me-patch', m: 'PATCH', path: '/me', title: 'تعديل البيانات', auth: true,
+        body: [P('name', 'string', ''), P('avatar', 'string | null', 'وش جاهز من <code>c0</code> لـ <code>c19</code>، أو <code>null</code>.'), P('gender', '"m" | "f" | null', '')],
+        desc: '<p>ابعت الحقول اللي عايز تغيّرها بس.</p>',
+        errors: [['400', '<code>bad_name</code> أو <code>bad_avatar</code>.']],
+        reqBody: { name: 'سارة أحمد', avatar: 'c7' }, res: { user: { ...USER, name: 'سارة أحمد', avatar: 'c7' } } },
+      { id: 'photo-put', m: 'PUT', path: '/me/photo', title: 'رفع صورة', auth: true,
+        body: [P('data', 'string', 'Data URL لصورة JPEG أو PNG أو WebP، أقل من 300 KB.', true)],
+        desc: '<p>الصورة بتظهر مكان الوش الجاهز في التطبيق ولوحة الأدمن.</p>',
+        errors: [['400', '<code>bad_photo</code>.']],
+        reqBody: { data: 'data:image/jpeg;base64,/9j/4AAQ…' }, res: { user: { ...USER, photo: 'data:image/jpeg;base64,/9j/4AAQ…' } } },
+      { id: 'photo-del', m: 'DELETE', path: '/me/photo', title: 'شيل الصورة', auth: true,
+        desc: '<p>بيرجع للوش الجاهز.</p>', res: { user: USER } },
+      { id: 'password', m: 'POST', path: '/me/password', title: 'تغيير الباسورد', auth: true,
+        body: [P('current', 'string', 'الباسورد الحالي.', true), P('next', 'string', 'الجديد، 8 حروف على الأقل.', true)],
+        desc: '<p>بيخرّج كل الأجهزة التانية، والجهاز ده بيفضل داخل.</p>',
+        errors: [['401', '<code>wrong_password</code>.'], ['400', '<code>weak_password</code>.'], ['429', '<code>too_many</code>.']],
+        reqBody: { current: 'a-long-password', next: 'an-even-longer-one' }, status: 204 },
+      { id: 'me-del', m: 'DELETE', path: '/me', title: 'مسح الحساب', auth: true,
+        desc: '<p>بيمسح الحساب ومحفظته وتنبيهاته وأجهزته نهائياً. مفيش رجوع.</p>', status: 204 },
+    ],
+  },
+  {
+    id: 'portfolio', title: 'المحفظة', lead: 'اللي عند المستخدم من دهب وفضة وعملات. المحفظة بتتحفظ كلها مرة واحدة، والتطبيق بيحسب قيمتها من الأسعار.',
+    eps: [
+      { id: 'portfolio-get', m: 'GET', path: '/portfolio', title: 'المحفظة', auth: true,
+        desc: '<p>كل اللي في المحفظة بنفس الشكل اللي اتحفظ بيه. <code>updatedAt</code> بيبقى <code>null</code> لو لسه ما اتحفظتش.</p>',
+        res: { holdings: [{ id: 'h1', assetId: 'gold21', quantity: 10, buyPriceEgp: 5000, boughtOn: '2026-03-01', note: 'شبكة' }], updatedAt: '2026-12-20T20:10:00.000Z' } },
+      { id: 'portfolio-put', m: 'PUT', path: '/portfolio', title: 'حفظ المحفظة', auth: true,
+        body: [P('holdings', 'Holding[]', 'المحفظة كلها، لحد 200 عنصر. شوف <a href="#obj-holding">Holding</a>.', true)],
+        desc: '<p>ابعت المحفظة كلها بعد أي تعديل. اللي مش موجود في الطلب بيتمسح.</p>',
+        errors: [['400', 'عنصر ناقص أو فيه قيمة غلط، والرسالة بتقول أنهي واحد.']],
+        reqBody: { holdings: [{ id: 'h1', assetId: 'gold21', quantity: 10, buyPriceEgp: 5000, boughtOn: '2026-03-01' }, { id: 'h2', assetId: 'USD', quantity: 500 }] },
+        res: { holdings: [{ id: 'h1', assetId: 'gold21', quantity: 10, buyPriceEgp: 5000, boughtOn: '2026-03-01', note: null }, { id: 'h2', assetId: 'USD', quantity: 500, buyPriceEgp: null, boughtOn: null, note: null }], updatedAt: '2026-12-20T21:40:00.000Z' } },
+    ],
+  },
+  {
+    id: 'alerts', title: 'التنبيهات والإشعارات', lead: 'الموبايل بيسجّل نفسه عشان توصله إشعارات، والمستخدم يحط تنبيه سعر. لما السعر يعدّي الحد، السيرفر بيبعت إشعار مرة واحدة بلغة الموبايل، عن طريق مكتبة <a href="https://github.com/TodiDigitalServices/wasla">وصلة</a> (FCM و HMS و APNs).',
+    eps: [
+      { id: 'devices-put', m: 'PUT', path: '/me/devices', title: 'تسجيل موبايل للإشعارات', auth: true,
+        body: [P('provider', '"fcm" | "hms" | "apns"', 'جاي من <code>Wasla.init()</code>.', true), P('token', 'string', 'توكن الإشعارات.', true), P('env', '"sandbox" | "production"', 'لـ APNs بس.'), P('lang', '"ar" | "en"', 'لغة الإشعارات. الافتراضي عربي.')],
+        desc: '<p>ابعت <code>registration.toJson()</code> زي ما هو ومعاه <code>lang</code>. لو حد تاني دخل على نفس الموبايل، التوكن بيتنقل له. <code>push</code> بيقول الإشعارات شغالة على السيرفر ولا لأ.</p>',
+        reqBody: { provider: 'fcm', token: 'dGhpcyBpcyBhIHRva2Vu…', lang: 'ar' }, res: { ok: true, push: true } },
+      { id: 'devices-del', m: 'DELETE', path: '/me/devices', title: 'شيل الموبايل', auth: true,
+        body: [P('token', 'string', '', true)],
+        desc: '<p>عند تسجيل الخروج، عشان الإشعارات ما توصلش للموبايل ده تاني.</p>',
+        reqBody: { token: 'dGhpcyBpcyBhIHRva2Vu…' }, status: 204 },
+      { id: 'alerts-get', m: 'GET', path: '/alerts', title: 'التنبيهات', auth: true,
+        desc: '<p>كل تنبيهات المستخدم، الأحدث الأول. التنبيه اللي اتبعت ليه <code>firedAt</code>.</p>',
+        res: { alerts: [{ id: 'a1b2…', asset: 'gold21', op: 'above', price: 6000, createdAt: '2026-12-20T18:00:00.000Z', firedAt: null }] } },
+      { id: 'alerts-post', m: 'POST', path: '/alerts', title: 'تنبيه جديد', auth: true,
+        body: [P('asset', 'string', 'الأصل.', true), P('op', '"above" | "below"', 'يعدّي فوق ولا ينزل تحت.', true), P('price', 'number', 'السعر بالجنيه.', true)],
+        desc: '<p>بيتقارن بسعر الشراء، أو المرجعي لو مش موجود. لحد 20 تنبيه شغال لكل مستخدم.</p>',
+        errors: [['400', 'أصل مش معروف، أو <code>op</code> غلط، أو سعر مش موجب، أو عدّيت 20 تنبيه.']],
+        reqBody: { asset: 'gold21', op: 'above', price: 6000 },
+        status: 201, res: { alert: { id: 'a1b2…', asset: 'gold21', op: 'above', price: 6000, createdAt: '2026-12-20T18:00:00.000Z', firedAt: null } } },
+      { id: 'alerts-del', m: 'DELETE', path: '/alerts/{id}', title: 'مسح تنبيه', auth: true,
+        errors: [['404', 'مفيش تنبيه بالـ id ده عند المستخدم.']], status: 204 },
+    ],
+  },
+  {
+    id: 'ai', title: 'ليلى', lead: 'المساعدة الذكية. بتشوف الأسعار والتاريخ والمحفظة والأخبار بنفسها، وبتشرح الأرقام من غير نصايح شرا أو بيع. أي تعديل على المحفظة بيرجع اقتراح، والمستخدم هو اللي يأكده.',
+    eps: [
+      { id: 'agent', m: 'POST', path: '/ai/agent', title: 'اسأل ليلى', auth: true,
+        body: [P('messages', '{role, content}[]', 'المحادثة من الأول: لحد 20 رسالة بالتبادل، أولها وآخرها من <code>user</code>، وكل رسالة لحد 2000 حرف.', true), P('lang', '"ar" | "en"', 'لغة الرد.'), P('portfolio', 'Holding[]', 'محفظة أحدث من المحفوظة لو فيه. لو مش مبعوتة بتستخدم المحفوظة.')],
+        desc: '<p>الرد ممكن ياخد لحد دقيقة، لأن ليلى بتشغّل أدوات قبل ما ترد. خلي المهلة 150 ثانية.</p><p><code>steps</code>: الأدوات اللي استخدمتها بالترتيب (<code>get_prices</code>، <code>web_search</code>، …). <code>actions</code>: اقتراحات تعديل المحفظة. <code>suggestions</code>: حاجات ليلى بتعرضها على المستخدم؛ اعرض <code>label</code> على الزرار، وابعت <code>prompt</code> لو داس عليه.</p>',
+        errors: [['401', 'مش مسجّل دخول.'], ['422', 'ليلى رفضت الطلب.'], ['429', 'عدّيت 20 سؤال في الساعة.'], ['503', 'ليلى مش متظبطة أو مشغولة.']],
+        reqBody: { lang: 'ar', messages: [{ role: 'user', content: 'ليه الفضة نزلت النهارده؟' }] },
+        res: { text: 'يا سارة، فضة 999 نزلت جنيه النهارده: البيع بقى 77 جنيه…', steps: ['get_price_history', 'web_search'], actions: [], suggestions: [{ label: 'أشوفلك حركة الفضة آخر شهر؟', prompt: 'وريني حركة الفضة آخر شهر' }, { label: 'أقارنلك بالدهب؟', prompt: 'قارن الفضة بالدهب' }] } },
+      { id: 'summary', m: 'POST', path: '/ai/summary', title: 'ملخص السوق', auth: true,
+        body: [P('lang', '"ar" | "en"', '')],
+        desc: '<p>ملخص قصير لحركة الدهب والدولار في الأسبوع وأهم خبر، وحالة المحفظة. نفس شكل رد <a href="#ep-agent"><code>/ai/agent</code></a>.</p>',
+        reqBody: { lang: 'ar' }, res: { text: 'الدهب عيار 21 نزل 0.7% الأسبوع ده…', steps: ['get_price_history', 'web_search', 'get_portfolio'], actions: [], suggestions: [{ label: 'أحسبلك نقطة التعادل؟', prompt: 'احسبيلي نقطة التعادل' }] } },
+      { id: 'analysis', m: 'POST', path: '/ai/analysis', title: 'تحليل المحفظة', auth: true,
+        body: [P('lang', '"ar" | "en"', '')],
+        desc: '<p>لكل أصل: المكسب أو الخسارة، نقطة التعادل، وسيناريوهات لو السعر اتحرك ±5% و ±10%. تحليل أرقام مش توقع.</p>',
+        reqBody: { lang: 'ar' }, res: { text: 'عندك 20 جرام عيار 24 قيمتهم النهارده 132,164 جنيه…', steps: ['get_breakeven', 'get_price_history'], actions: [], suggestions: [] } },
+    ],
+  },
+  {
+    id: 'admin', title: 'الأدمن', lead: 'للأدمن بس: الإيميلات اللي في <code>ADMIN_EMAILS</code> على السيرفر. لوحة الأدمن على <a href="https://app.todix.cloud">app.todix.cloud</a> شغالة على الطلبات دي.',
+    eps: [
+      { id: 'overview', m: 'GET', path: '/api/admin/overview', title: 'نظرة عامة', auth: true, admin: true,
+        desc: '<p>أعداد المستخدمين والنشاط، وحالة كل خدمة: الأسعار، ليلى، الإشعارات.</p>',
+        res: { stats: { users: 12, disabled: 0, activeToday: 4 }, services: { prices: 'ok', pricesUpdatedAt: '2026-12-20T21:36:07.384Z', assistant: 'ok', model: 'claude-opus-5-5', push: { enabled: true, devices: 4, usersWithDevices: 3, activeAlerts: 6 }, uptimeSeconds: 5400 } } },
+      { id: 'users', m: 'GET', path: '/api/admin/users', title: 'المستخدمين', auth: true, admin: true,
+        params: [P('q', 'string', 'بحث بالإيميل أو الاسم.'), P('limit', 'integer', 'لحد 200. الافتراضي 50.'), P('offset', 'integer', '')],
+        desc: '<p>كل مستخدم بآخر ظهور، وآخر جهاز دخل منه، وعدد أصوله وأسئلته لليلى.</p>',
+        res: { users: [{ id: '3f1f…', email: 'sara@example.com', name: 'سارة', createdAt: '2026-12-01T10:00:00.000Z', lastSeenAt: '2026-12-20T21:00:00.000Z', disabled: false, isAdmin: false, avatar: 'c4', device: 'Xiaomi Redmi Note 9 Pro, Android 12', holdings: 2, questions: 14 }] } },
+      { id: 'user', m: 'GET', path: '/api/admin/users/{id}', title: 'مستخدم واحد', auth: true, admin: true,
+        desc: '<p>كل حاجة عن المستخدم: بياناته، الأجهزة اللي داخل منها (<code>signIns</code>)، محفظته متقيّمة بأسعار النهارده، تنبيهاته، وموبايلات الإشعارات من غير توكناتها.</p>',
+        errors: [['404', 'مفيش مستخدم بالـ id ده.']],
+        res: { user: { id: '3f1f…', email: 'sara@example.com', name: 'سارة', sessions: 1, signIns: [{ device: 'Xiaomi Redmi Note 9 Pro, Android 12', signedInAt: '2026-12-18T09:00:00.000Z', lastUsedAt: '2026-12-20T21:00:00.000Z' }], questions: 14 }, portfolio: { totalValueEgp: 57829, items: [] }, alerts: [], devices: [{ provider: 'fcm', model: 'Xiaomi Redmi Note 9 Pro, Android 12', lang: 'ar', updatedAt: '2026-12-20T21:00:00.000Z' }] } },
+      { id: 'disable', m: 'POST', path: '/api/admin/users/{id}/disable', title: 'إيقاف أو فك إيقاف', auth: true, admin: true,
+        body: [P('disabled', 'boolean', 'الإيقاف بيخرّجه من كل الأجهزة.', true)],
+        errors: [['400', 'الأدمن ما يقدرش يوقف نفسه.'], ['404', 'مفيش مستخدم بالـ id ده.']],
+        reqBody: { disabled: true }, res: { ok: true, disabled: true } },
+      { id: 'user-del', m: 'DELETE', path: '/api/admin/users/{id}', title: 'مسح حساب', auth: true, admin: true,
+        desc: '<p>مسح نهائي للحساب وكل حاجة بتاعته.</p>', errors: [['400', 'الأدمن ما يقدرش يمسح نفسه.']], status: 204 },
+      { id: 'push-all', m: 'POST', path: '/api/admin/push', title: 'إشعار للكل', auth: true, admin: true,
+        body: [P('title', 'string', 'لحد 120 حرف.', true), P('body', 'string', 'لحد 500 حرف.', true)],
+        desc: '<p>بيتبعت لكل الموبايلات المتسجلة، والتوكنات الميتة بتتمسح لوحدها.</p>',
+        errors: [['503', 'الإشعارات مقفولة: مفيش حساب Firebase على السيرفر.']],
+        reqBody: { title: 'الدهب طلع 2%', body: 'افتح دهبي وشوف الأسعار الجديدة.' }, res: { devices: 42, sent: 41, failed: 1 } },
+      { id: 'push-user', m: 'POST', path: '/api/admin/users/{id}/push', title: 'إشعار لمستخدم', auth: true, admin: true,
+        body: [P('title', 'string', '', true), P('body', 'string', '', true)],
+        errors: [['404', 'مفيش مستخدم بالـ id ده.'], ['503', 'الإشعارات مقفولة.']],
+        reqBody: { title: 'أهلاً يا سارة', body: 'محفظتك جاهزة.' }, res: { devices: 1, sent: 1, failed: 0 } },
+      { id: 'push-log', m: 'GET', path: '/api/admin/push/log', title: 'سجل الإشعارات', auth: true, admin: true,
+        desc: '<p>آخر الإشعارات اللي الأدمن بعتها، ووصلت لكام موبايل.</p>',
+        res: { log: [{ at: '2026-12-20T21:10:00.000Z', to: 'all', title: 'الدهب طلع 2%', body: 'افتح دهبي…', devices: 42, sent: 41 }] } },
+    ],
+  },
+];
+
+const OBJECTS = [
+  { id: 'asset', name: 'Asset', desc: 'أصل بيتابعه التطبيق.', fields: [
+      P('id', 'string', ASSET_IDS), P('kind', '"gold" | "silver" | "currency"', ''), P('nameAr', 'string', ''), P('nameEn', 'string', ''), P('unit', 'string', '<code>g</code> للمعادن، وكود العملة للعملات.')],
+    ex: { id: 'gold21', kind: 'gold', nameAr: 'ذهب عيار 21', nameEn: 'Gold 21K', unit: 'g' } },
+  { id: 'quote', name: 'Quote', desc: 'سعر أصل واحد في <code>/prices</code>، بالجنيه للوحدة. أي قيمة ممكن تبقى <code>null</code> لو المصدر ما بعتهاش.', fields: [
+      P('buy', 'number | null', 'اللي المستخدم يدفعه لو اشترى.'), P('sell', 'number | null', 'اللي التاجر أو البنك يدفعه لو باع.'), P('ref', 'number | null', 'السعر العالمي (للمعادن) أو الرسمي (للعملات).'), P('prev', 'number | null', 'سعر البيع امبارح، لحساب التغيير.')],
+    ex: { buy: 5800, sell: 5782.9, ref: 5572, prev: 5782.9 } },
+  { id: 'holding', name: 'Holding', desc: 'حاجة في محفظة المستخدم.', fields: [
+      P('id', 'string', 'من عندك، لحد 64 حرف.', true), P('assetId', 'string', 'الأصل.', true), P('quantity', 'number', 'جرامات أو وحدات عملة.', true), P('buyPriceEgp', 'number | null', 'سعر الشراء للوحدة.'), P('boughtOn', 'string | null', '<code>YYYY-MM-DD</code>'), P('note', 'string | null', 'لحد 200 حرف.')],
+    ex: { id: 'h1', assetId: 'gold21', quantity: 10, buyPriceEgp: 5000, boughtOn: '2026-03-01', note: 'شبكة' } },
+  { id: 'alert', name: 'Alert', desc: 'تنبيه سعر.', fields: [
+      P('id', 'string', ''), P('asset', 'string', ''), P('op', '"above" | "below"', ''), P('price', 'number', ''), P('createdAt', 'string', ''), P('firedAt', 'string | null', 'إمتى اتبعت الإشعار.')],
+    ex: { id: 'a1b2…', asset: 'gold21', op: 'above', price: 6000, createdAt: '2026-12-20T18:00:00.000Z', firedAt: null } },
+  { id: 'user', name: 'User', desc: 'المستخدم زي ما بيشوف نفسه.', fields: [
+      P('id', 'string', ''), P('email', 'string', ''), P('name', 'string', ''), P('isAdmin', 'boolean', ''), P('avatar', 'string | null', 'وش جاهز <code>c0</code>…<code>c19</code>.'), P('photo', 'string | null', 'صورة مرفوعة (data URL).'), P('gender', '"m" | "f" | null', '')],
+    ex: USER },
+];
+
+// ---- Rendering ------------------------------------------------------------
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const json = (v) => JSON.stringify(v, null, 2);
+
+/** Colours JSON. */
+function hl(text) {
+  return esc(text).replace(/(&quot;(?:(?!&quot;).)*&quot;)(\s*:)?|\b(true|false|null)\b|-?\b\d+(?:\.\d+)?\b/g, (m, str, colon, lit) => {
+    if (str) return colon ? `<span class="t-k">${str}</span>${colon}` : `<span class="t-s">${str}</span>`;
+    if (lit) return `<span class="t-b">${m}</span>`;
+    return `<span class="t-n">${m}</span>`;
+  });
+}
+/** Colours strings and comments in the request snippets. */
+function hlCode(text) {
+  return text.split('\n').map((line) => {
+    if (/^\s*\/\//.test(line)) return `<span class="t-c">${esc(line)}</span>`;
+    return esc(line).replace(/(&#39;(?:(?!&#39;).)*&#39;|`[^`]*`)/g, '<span class="t-s">$1</span>');
+  }).join('\n');
 }
 
-document.getElementById('base').textContent = location.origin;
-fetch('/health').then((r) => r.json()).then((h) => {
-  const s = document.getElementById('status');
-  s.classList.add('up');
-  s.lastChild.textContent = 'شغال · ' + (h.hasPrices ? 'الأسعار جاهزة' : 'مستني الأسعار') + ' · ليلى ' + (h.assistant ? 'شغالة' : 'مقفولة');
-}).catch(() => { document.getElementById('status').lastChild.textContent = 'السيرفر مش بيرد'; });
+const pathHtml = (p) => esc(p).replace(/\{(\w+)\}/g, '<b>{$1}</b>');
+const samplePath = (ep) => ep.path.replace('{id}', ep.path.includes('alerts') ? 'a1b2c3' : '3f1f56d4') + (ep.query || '');
+
+function snippets(ep) {
+  const url = BASE + samplePath(ep);
+  const hasBody = ep.reqBody !== undefined;
+  const noBody = ep.status === 204;
+  const curl = [`curl ${ep.m === 'GET' ? '' : `-X ${ep.m} `}'${url}'`]
+    .concat(ep.auth ? [`  -H "Authorization: Bearer $TOKEN"`] : [])
+    .concat(hasBody ? [`  -H 'Content-Type: application/json'`, `  -d '${JSON.stringify(ep.reqBody)}'`] : [])
+    .join(' \\\n');
+  const headers = [ep.auth ? 'Authorization: `Bearer ${token}`' : null, hasBody ? "'Content-Type': 'application/json'" : null].filter(Boolean);
+  const js = `const res = await fetch('${url}', {\n  method: '${ep.m}',` +
+    (headers.length ? `\n  headers: { ${headers.join(', ')} },` : '') +
+    (hasBody ? `\n  body: JSON.stringify(${json(ep.reqBody).replace(/\n/g, '\n  ')}),` : '') +
+    `\n});\n` + (noBody ? '// 204: مفيش body' : 'const data = await res.json();');
+  const dartData = hasBody ? `,\n  data: ${json(ep.reqBody).replace(/"/g, "'").replace(/\n/g, '\n  ')}` : '';
+  const dart = `// final dio = Dio(BaseOptions(baseUrl: '${BASE}'));\n` +
+    (ep.auth ? "dio.options.headers['authorization'] = 'Bearer $token';\n" : '') +
+    `final res = await dio.${ep.m.toLowerCase()}(\n  '${samplePath(ep)}'${dartData},\n);` +
+    (noBody ? '' : '\nfinal data = res.data;');
+  return { cURL: curl, JavaScript: js, Dart: dart };
+}
+
+function paramTable(list) {
+  return `<table class="params">${list.map((p) => `<tr><td><span class="pname">${esc(p.name)}</span>${p.required ? '<span class="req">مطلوب</span>' : ''}<br><span class="ptype">${esc(p.type)}</span></td><td class="pdesc">${p.desc || '—'}</td></tr>`).join('')}</table>`;
+}
+
+function codePanel(ep) {
+  const sn = snippets(ep);
+  const langs = Object.keys(sn);
+  return `<div class="panel code"><div class="bar">${langs.map((l, i) => `<button class="tab${i ? '' : ' on'}" data-lang="${l}">${l}</button>`).join('')}<span class="sp"></span><button class="btn" data-copy>نسخ</button></div>${langs.map((l, i) => `<pre data-lang="${l}"${i ? ' hidden' : ''}>${hlCode(sn[l])}</pre>`).join('')}</div>`;
+}
+
+function responsePanel(ep) {
+  const status = ep.status || 200;
+  const body = ep.res === undefined ? '' : json(ep.res);
+  const tryBtn = ep.live ? `<button class="btn try" data-try="${esc(samplePath(ep))}">جرّب ▶</button>` : '';
+  return `<div class="panel resp"><div class="bar"><span class="title">الرد</span><span class="status-code ok">${status}</span><span class="live" hidden>من السيرفر دلوقتي</span><span class="sp"></span>${tryBtn}${body ? '<button class="btn" data-copy>نسخ</button>' : ''}</div><pre>${body ? hl(body) : '<span class="t-c">// مفيش body</span>'}</pre></div>`;
+}
+
+const key = (ep) => esc((ep.title + ' ' + ep.path + ' ' + ep.m).toLowerCase());
+
+function endpoint(ep) {
+  const badge = ep.admin ? '<span class="badge admin">أدمن بس</span>' : ep.auth ? '<span class="badge auth">محتاج تسجيل دخول</span>' : '<span class="badge open">مفتوح</span>';
+  return `<article class="ep" id="ep-${ep.id}">
+    <div>
+      <h3>${ep.title}</h3>
+      <div class="sig"><span class="m ${ep.m}">${ep.m}</span><span class="p">${pathHtml(ep.path)}</span></div>
+      <div class="badges">${badge}</div>
+      <div class="desc">${ep.desc || ''}</div>
+      ${ep.params ? `<h4>Query</h4>${paramTable(ep.params)}` : ''}
+      ${ep.body ? `<h4>Body</h4>${paramTable(ep.body)}` : ''}
+      ${ep.errors ? `<h4>الأخطاء</h4><ul class="errs">${ep.errors.map(([c, d]) => `<li><code>${c}</code><span>${d}</span></li>`).join('')}</ul>` : ''}
+    </div>
+    <div class="side">${codePanel(ep)}${responsePanel(ep)}</div>
+  </article>`;
+}
+
+document.getElementById('sections').innerHTML = GROUPS.map((g) =>
+  `<h2 class="sec" id="${g.id}">${g.title}</h2><p class="sec-lead">${g.lead}</p>${g.eps.map(endpoint).join('')}`).join('');
+
+document.getElementById('objectsBox').innerHTML = OBJECTS.map((o) =>
+  `<div class="obj" id="obj-${o.id}">
+    <div><h3><code>${o.name}</code></h3><div class="desc" style="color:var(--muted)">${o.desc}</div>${paramTable(o.fields)}</div>
+    <div class="side"><div class="panel"><div class="bar"><span class="title">مثال</span><span class="sp"></span><button class="btn" data-copy>نسخ</button></div><pre>${hl(json(o.ex))}</pre></div></div>
+  </div>`).join('');
+
+// Sidebar
+const nav = document.getElementById('nav');
+const intro = [['intro', 'نظرة عامة'], ['start', 'البداية'], ['auth', 'تسجيل الدخول'], ['errors', 'الأخطاء والحدود']];
+nav.innerHTML =
+  `<div class="group"><h6>ابدأ هنا</h6>${intro.map(([id, t]) => `<a href="#${id}" data-search="${t}">${t}</a>`).join('')}</div>` +
+  GROUPS.map((g) => `<div class="group"><h6>${g.title}</h6>${g.eps.map((ep) =>
+    `<a href="#ep-${ep.id}" data-search="${key(ep)} ${g.title}" title="${esc(ep.title)}"><span class="m ${ep.m}">${ep.m === 'DELETE' ? 'DEL' : ep.m}</span><span class="p">${esc(ep.path)}</span></a>`).join('')}</div>`).join('') +
+  `<div class="group"><h6>الكائنات</h6>${OBJECTS.map((o) => `<a href="#obj-${o.id}" data-search="${o.name.toLowerCase()}"><code>${o.name}</code></a>`).join('')}</div>`;
+
+// Search: by path, method, Arabic title or section.
+const search = document.getElementById('search');
+search.addEventListener('input', () => {
+  const q = search.value.trim().toLowerCase();
+  let any = false;
+  nav.querySelectorAll('.group').forEach((g) => {
+    let shown = 0;
+    g.querySelectorAll('a').forEach((a) => {
+      const hit = !q || a.dataset.search.includes(q);
+      a.hidden = !hit;
+      if (hit) shown++;
+    });
+    g.hidden = shown === 0;
+    if (shown) any = true;
+  });
+  document.getElementById('none').style.display = any ? 'none' : 'block';
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === '/' && document.activeElement !== search) { e.preventDefault(); search.focus(); }
+  if (e.key === 'Enter' && document.activeElement === search) {
+    const first = nav.querySelector('.group:not([hidden]) a:not([hidden])');
+    if (first) { location.hash = first.getAttribute('href'); closeMenu(); search.blur(); }
+  }
+});
+
+// Mobile menu
+const aside = document.getElementById('aside');
+const closeMenu = () => aside.classList.remove('open');
+document.getElementById('menu').onclick = () => aside.classList.toggle('open');
+nav.addEventListener('click', (e) => { if (e.target.closest('a')) closeMenu(); });
+
+// Mark the section in view in the sidebar.
+const links = new Map([...nav.querySelectorAll('a')].map((a) => [a.getAttribute('href').slice(1), a]));
+const seen = new IntersectionObserver((entries) => {
+  for (const en of entries) {
+    if (!en.isIntersecting) continue;
+    const a = links.get(en.target.id);
+    if (!a) continue;
+    nav.querySelectorAll('a.on').forEach((x) => x.classList.remove('on'));
+    a.classList.add('on');
+    const box = aside.getBoundingClientRect(), r = a.getBoundingClientRect();
+    if (r.top < box.top + 60 || r.bottom > box.bottom - 20) aside.scrollTop += r.top - box.top - box.height / 3;
+  }
+}, { rootMargin: '-70px 0px -70% 0px' });
+document.querySelectorAll('.ep, .obj, #intro, #start, #auth, #errors').forEach((el) => seen.observe(el));
+
+// Language tabs, copy and "try it".
+function setLang(lang) {
+  document.querySelectorAll('.panel.code').forEach((p) => {
+    p.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.dataset.lang === lang));
+    p.querySelectorAll('pre').forEach((pre) => { pre.hidden = pre.dataset.lang !== lang; });
+  });
+}
+document.addEventListener('click', async (e) => {
+  const tab = e.target.closest('.tab');
+  if (tab) {
+    // One language for every example on the page.
+    setLang(tab.dataset.lang);
+    try { localStorage.setItem('dahaby-docs-lang', tab.dataset.lang); } catch {}
+    return;
+  }
+  const copy = e.target.closest('[data-copy]');
+  if (copy) {
+    const pre = [...copy.closest('.panel').querySelectorAll('pre')].find((p) => !p.hidden);
+    try { await navigator.clipboard.writeText(pre.innerText); } catch { return; }
+    const was = copy.textContent;
+    copy.textContent = 'اتنسخ ✓';
+    setTimeout(() => { copy.textContent = was; }, 1400);
+    return;
+  }
+  const tryBtn = e.target.closest('[data-try]');
+  if (tryBtn) {
+    const panel = tryBtn.closest('.panel');
+    const pre = panel.querySelector('pre');
+    const code = panel.querySelector('.status-code');
+    tryBtn.disabled = true;
+    tryBtn.textContent = '…';
+    try {
+      const res = await fetch(BASE + tryBtn.dataset.try);
+      let data = await res.json();
+      // Long lists are cut so the panel stays readable.
+      if (Array.isArray(data.points) && data.points.length > 8) {
+        data = { ...data, points: [...data.points.slice(0, 3), `… ${data.points.length - 6} كمان …`, ...data.points.slice(-3)] };
+      }
+      pre.innerHTML = hl(json(data));
+      code.textContent = res.status;
+      code.className = 'status-code ' + (res.ok ? 'ok' : 'bad');
+      panel.querySelector('.live').hidden = false;
+    } catch {
+      pre.innerHTML = '<span class="t-c">// ما قدرناش نوصل للسيرفر</span>';
+      code.className = 'status-code bad';
+      code.textContent = 'ERR';
+    }
+    tryBtn.disabled = false;
+    tryBtn.textContent = 'جرّب تاني ▶';
+  }
+});
+try {
+  const saved = localStorage.getItem('dahaby-docs-lang');
+  if (saved) setLang(saved);
+} catch {}
+
+// Intro panels and the server status.
+document.getElementById('baseUrl').textContent = BASE;
+document.getElementById('basePre').textContent = BASE;
+document.getElementById('quickPre').innerHTML = hlCode(`curl ${BASE}/prices`);
+document.getElementById('errPre').innerHTML = hl(json({ error: 'sign in first', code: 'signed_out' }));
+
+const st = document.getElementById('status');
+fetch(BASE + '/health').then((r) => r.json()).then((h) => {
+  st.classList.add(h.ok ? 'up' : 'down');
+  st.querySelector('span').textContent = h.ok ? (h.hasPrices ? 'شغال · الأسعار لايف' : 'شغال · الأسعار بتتحمّل') : 'فيه مشكلة';
+}).catch(() => {
+  st.classList.add('down');
+  st.querySelector('span').textContent = 'مش واصل';
+});
 </script>
 </body>
 </html>
