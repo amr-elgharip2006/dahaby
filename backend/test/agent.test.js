@@ -78,6 +78,38 @@ test('history tool summarises the change', async () => {
   assert.equal(body.summary.changePct, 4.17);
 });
 
+test('history reaches back years and says what is missing', async () => {
+  const fetch = scriptedFetch([
+    message([toolUse('t1', 'get_price_history', { asset_id: 'gold21', days: 3650 })], 'tool_use'),
+    message([{ type: 'text', text: 'تمام' }]),
+  ]);
+  const client = new Anthropic({ apiKey: 'test-key', fetch, maxRetries: 0 });
+  const history = new HistoryStore();
+  history.addPoints('gold21', [
+    { date: '2026-12-11', sell: 4800 },
+    { date: '2026-12-18', sell: 5000 },
+  ]);
+  const longHistory = {
+    load: async () => {},
+    series: () => [
+      { date: '2024-03-02', value: 3000 },
+      { date: '2025-06-07', value: 4000 },
+      { date: '2026-12-05', value: 4500 },
+      { date: '2026-12-12', value: 4600 },
+    ],
+  };
+  const agent = new DahabyAgent({ prices: fakePrices(), history, longHistory, client });
+  await agent.run({ messages: [{ role: 'user', content: 'الدهب عمل ايه من 10 سنين؟' }], portfolio: [] });
+  const result = fetch.requests[1].body.messages.at(-1).content[0];
+  const body = JSON.parse(result.content[0]?.text ?? result.content);
+  // Weekly prices fill in before the first daily one, and no further.
+  assert.deepEqual(body.weekly.points.map((p) => p.date), ['2024-03-02', '2025-06-07', '2026-12-05']);
+  assert.equal(body.weekly.summary.changePct, 50);
+  assert.equal(body.coverage.dataFrom, '2024-03-02');
+  assert.equal(body.coverage.complete, false);
+  assert.match(body.coverage.missing, /before 2024-03-02: use web_search/);
+});
+
 test('a refusal becomes a 422', async () => {
   const { agent } = agentWith([message([], 'refusal')]);
   await assert.rejects(
