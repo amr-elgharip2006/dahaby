@@ -91,6 +91,13 @@ export class AccountStore {
     if (!columns.has('avatar')) this.db.exec('ALTER TABLE users ADD COLUMN avatar TEXT');
     if (!columns.has('photo')) this.db.exec('ALTER TABLE users ADD COLUMN photo TEXT');
     if (!columns.has('gender')) this.db.exec('ALTER TABLE users ADD COLUMN gender TEXT');
+    const sessionColumns = new Set(
+      this.db.prepare('PRAGMA table_info(sessions)').all().map((c) => c.name),
+    );
+    if (!sessionColumns.has('device')) this.db.exec('ALTER TABLE sessions ADD COLUMN device TEXT');
+    if (!sessionColumns.has('last_used_at')) {
+      this.db.exec('ALTER TABLE sessions ADD COLUMN last_used_at TEXT');
+    }
   }
 
   close() {
@@ -98,7 +105,7 @@ export class AccountStore {
   }
 
   /** Creates an account and signs it in. */
-  async register({ email, password, name, gender }) {
+  async register({ email, password, name, gender, device }) {
     const cleanEmail = normalizeEmail(email);
     if (!EMAIL.test(cleanEmail) || cleanEmail.length > 200) {
       throw new AuthError(400, 'bad_email', 'email is not valid');
@@ -124,11 +131,11 @@ export class AccountStore {
       }
       throw e;
     }
-    return { user: this.profile(user.id), token: this.startSession(user.id) };
+    return { user: this.profile(user.id), token: this.startSession(user.id, device) };
   }
 
   /** Checks the password and starts a new session. */
-  async login({ email, password }) {
+  async login({ email, password, device }) {
     const row = this.db
       .prepare('SELECT id, email, name, password, disabled FROM users WHERE email = ?')
       .get(normalizeEmail(email));
@@ -138,18 +145,24 @@ export class AccountStore {
       throw new AuthError(401, 'bad_credentials', 'wrong email or password');
     }
     if (row.disabled) throw new AuthError(403, 'disabled', 'this account is disabled');
-    return { user: this.profile(row.id), token: this.startSession(row.id) };
+    return { user: this.profile(row.id), token: this.startSession(row.id, device) };
   }
 
-  /** The signed-in user for a token, or null when it is unknown or expired. */
-  userForToken(token) {
+  /**
+   * The signed-in user for a token, or null when it is unknown or expired.
+   * [device] is what the app says it runs on ("Xiaomi Redmi Note 9 Pro ·
+   * Android 12"); the session keeps the latest one.
+   */
+  userForToken(token, device) {
     if (typeof token !== 'string' || token.length < 20) return null;
+    const tokenHash = hashToken(token);
     const row = this.db
       .prepare(
-        `SELECT u.id, u.email, u.name, u.disabled, u.last_seen_at, s.expires_at
+        `SELECT u.id, u.email, u.name, u.disabled, u.last_seen_at, s.expires_at,
+           s.device, s.last_used_at
          FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`,
       )
-      .get(hashToken(token));
+      .get(tokenHash);
     if (!row) return null;
     const now = this.now().toISOString();
     if (row.disabled || row.expires_at <= now) {
@@ -159,6 +172,13 @@ export class AccountStore {
     // Remember when the user was last active, at most once an hour.
     if (!row.last_seen_at || row.last_seen_at.slice(0, 13) !== now.slice(0, 13)) {
       this.db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run(now, row.id);
+    }
+    const cleanDevice = cleanDeviceName(device);
+    const deviceChanged = cleanDevice && cleanDevice !== row.device;
+    if (deviceChanged || !row.last_used_at || row.last_used_at.slice(0, 13) !== now.slice(0, 13)) {
+      this.db
+        .prepare('UPDATE sessions SET last_used_at = ?, device = COALESCE(?, device) WHERE token_hash = ?')
+        .run(now, cleanDevice, tokenHash);
     }
     return this.withRole(publicUser(row));
   }
@@ -308,6 +328,8 @@ export class AccountStore {
     const rows = this.db
       .prepare(
         `SELECT u.id, u.email, u.name, u.created_at, u.last_seen_at, u.disabled, u.avatar,
+           (SELECT device FROM sessions WHERE user_id = u.id AND device IS NOT NULL
+              ORDER BY COALESCE(last_used_at, created_at) DESC LIMIT 1) AS device,
            COALESCE(json_array_length(p.holdings), 0) AS holdings,
            COALESCE((SELECT SUM(assistant) FROM usage WHERE user_id = u.id), 0) AS questions
          FROM users u LEFT JOIN portfolios p ON p.user_id = u.id
@@ -324,6 +346,7 @@ export class AccountStore {
       disabled: r.disabled === 1,
       isAdmin: this.adminEmails.has(r.email),
       avatar: r.avatar ?? null,
+      device: r.device ?? null,
       holdings: r.holdings,
       questions: r.questions,
     }));
@@ -342,9 +365,14 @@ export class AccountStore {
       .prepare('SELECT day, assistant FROM usage WHERE user_id = ? ORDER BY day DESC LIMIT 14')
       .all(userId)
       .map((r) => ({ day: r.day, count: r.assistant }));
-    const sessions = this.db
-      .prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND expires_at > ?')
-      .get(userId, this.now().toISOString()).n;
+    // Where the account is signed in now, most recently used first.
+    const signIns = this.db
+      .prepare(
+        `SELECT device, created_at, COALESCE(last_used_at, created_at) AS used
+         FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY used DESC`,
+      )
+      .all(userId, this.now().toISOString())
+      .map((r) => ({ device: r.device ?? null, signedInAt: r.created_at, lastUsedAt: r.used }));
     return {
       ...this.withRole(publicUser(row)),
       avatar: row.avatar ?? null,
@@ -353,7 +381,8 @@ export class AccountStore {
       createdAt: row.created_at,
       lastSeenAt: row.last_seen_at,
       disabled: row.disabled === 1,
-      sessions,
+      sessions: signIns.length,
+      signIns,
       questions: usage.reduce((s, u) => s + u.count, 0),
       usage,
     };
@@ -372,19 +401,35 @@ export class AccountStore {
     return { ...user, isAdmin: this.adminEmails.has(user.email) };
   }
 
-  startSession(userId) {
+  startSession(userId, device) {
     const token = randomBytes(32).toString('base64url');
     const now = this.now();
     const expires = new Date(now.getTime() + SESSION_DAYS * 24 * 60 * 60_000);
     this.db
-      .prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
-      .run(hashToken(token), userId, now.toISOString(), expires.toISOString());
+      .prepare(
+        `INSERT INTO sessions (token_hash, user_id, created_at, expires_at, device, last_used_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        hashToken(token),
+        userId,
+        now.toISOString(),
+        expires.toISOString(),
+        cleanDeviceName(device),
+        now.toISOString(),
+      );
     // Old sessions of everyone are cleaned up as new ones start.
     this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now.toISOString());
     return token;
   }
 }
 
+/** The device name the app sent, as plain text of at most 80 characters, or null. */
+export const cleanDeviceName = (device) => {
+  if (typeof device !== 'string') return null;
+  const clean = device.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  return clean || null;
+};
 const normalizeEmail = (email) => String(email ?? '').trim().toLowerCase();
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 const publicUser = ({ id, email, name }) => ({ id, email, name });
