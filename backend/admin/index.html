@@ -75,6 +75,7 @@
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 6px; }
   .svc { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
   .svc:first-of-type { border-top: 0; }
+  td.device { color: var(--muted); font-size: 13px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pill { padding: 2px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 700; }
   .ok { background: rgba(47,210,138,.14); color: var(--gain); }
   .bad { background: rgba(255,92,92,.14); color: var(--loss); }
@@ -207,7 +208,7 @@
     <div class="tablewrap">
       <table>
         <thead><tr>
-          <th>المستخدم</th><th>اشترك</th><th>آخر ظهور</th><th>المحفظة</th><th>أسئلة</th><th>الحالة</th><th></th>
+          <th>المستخدم</th><th>اشترك</th><th>آخر ظهور</th><th>الجهاز</th><th>المحفظة</th><th>أسئلة</th><th>الحالة</th><th></th>
         </tr></thead>
         <tbody id="rows"></tbody>
       </table>
@@ -535,9 +536,16 @@ async function openUser(id) {
   const PROV = { fcm: 'أندرويد (Google)', hms: 'هواوي', apns: 'آيفون' };
   const dv = el('div', { cls: 'section' }, el('h4', { text: 'الموبايلات' }),
     d.devices.length ? el('div', {}, ...d.devices.map((x) => el('div', { cls: 'svc' },
-      el('span', { text: PROV[x.provider] || x.provider }),
-      el('span', { style: 'color:var(--muted);font-size:13px', text: (x.lang === 'en' ? 'English' : 'عربي') + ' · ' + ago(x.updatedAt) }))))
+      el('span', { text: x.model || PROV[x.provider] || x.provider }),
+      el('span', { style: 'color:var(--muted);font-size:13px', text: (x.model ? (PROV[x.provider] || x.provider) + ' · ' : '') + (x.lang === 'en' ? 'English' : 'عربي') + ' · ' + ago(x.updatedAt) }))))
       : el('div', { style: 'color:var(--muted);font-size:13px', text: 'لسه مفيش موبايل سجّل للإشعارات.' }));
+
+  // Where the account is signed in now.
+  const si = el('div', { cls: 'section' }, el('h4', { text: 'داخل من الأجهزة دي' }),
+    (u.signIns || []).length ? el('div', {}, ...u.signIns.map((x) => el('div', { cls: 'svc' },
+      el('span', { text: x.device || 'جهاز مش معروف (نسخة قديمة من التطبيق)' }),
+      el('span', { style: 'color:var(--muted);font-size:13px', text: 'دخل ' + ago(x.signedInAt) + ' · آخر استخدام ' + ago(x.lastUsedAt) }))))
+      : el('div', { style: 'color:var(--muted);font-size:13px', text: 'مش داخل من أي جهاز دلوقتي.' }));
 
   // Actions
   const actions = el('div', { cls: 'actions' });
@@ -558,7 +566,7 @@ async function openUser(id) {
     };
     actions.append(block, del);
   }
-  loading.replaceWith(who, facts, pf, el('div', { cls: 'grid2' }, al, dv), actions);
+  loading.replaceWith(who, facts, pf, el('div', { cls: 'grid2' }, al, dv), si, actions);
 }
 
 async function loadUsers() {
@@ -593,6 +601,7 @@ async function loadUsers() {
     const row = el('tr', { cls: 'click' }, who,
       el('td', { text: day(u.createdAt) }),
       el('td', { text: ago(u.lastSeenAt) }),
+      el('td', { cls: 'device', text: u.device || '—', title: u.device || 'التطبيق ما بعتش اسم الجهاز (نسخة قديمة)' }),
       el('td', { cls: 'num', text: fmt(u.holdings) + ' أصل' }),
       el('td', { cls: 'num', text: fmt(u.questions) }),
       el('td', {}, status),
