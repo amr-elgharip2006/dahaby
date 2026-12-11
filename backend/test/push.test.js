@@ -51,12 +51,13 @@ after(() => {
   server.close();
 });
 
-const call = async (method, path, { token, body } = {}) => {
+const call = async (method, path, { token, body, device } = {}) => {
   const res = await fetch(base + path, {
     method,
     headers: {
       'content-type': 'application/json',
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(device ? { 'x-device': device } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -175,6 +176,40 @@ test('a token moves to whoever signs in on that phone, and deleting a user drops
   assert.equal(push.devicesOf(b.user.id).length, 1);
   accounts.deleteUser(b.user.id);
   assert.equal(push.devicesOf(b.user.id).length, 0);
+});
+
+test('the admin sees which phones an account is signed in on', async () => {
+  const admin = (await call('POST', '/auth/login', { body: { email: 'admin@dahaby.app', password: 'password123' } })).body;
+  const u = (
+    await call('POST', '/auth/register', {
+      body: { email: 'phone@dahaby.app', password: 'password123', name: 'Phone' },
+      device: 'Xiaomi Redmi Note 9 Pro · Android 12',
+    })
+  ).body;
+  const web = (
+    await call('POST', '/auth/login', {
+      body: { email: 'phone@dahaby.app', password: 'password123' },
+      device: 'Chrome <b>on</b> macOS\n',
+    })
+  ).body;
+  // A later request from the phone can update the name; old app builds send none.
+  await call('GET', '/me', { token: u.token, device: 'Xiaomi Redmi Note 9 Pro · Android 13' });
+  await call('GET', '/me', { token: web.token });
+  await call('PUT', '/me/devices', {
+    token: u.token,
+    body: { provider: 'fcm', token: 'redmi-token-123' },
+    device: 'Xiaomi Redmi Note 9 Pro · Android 13',
+  });
+
+  const details = (await call('GET', `/api/admin/users/${u.user.id}`, { token: admin.token })).body;
+  assert.deepEqual(
+    details.user.signIns.map((s) => s.device).sort(),
+    ['Chrome b on /b macOS', 'Xiaomi Redmi Note 9 Pro · Android 13'],
+  );
+  assert.equal(details.user.sessions, 2);
+  assert.equal(details.devices[0].model, 'Xiaomi Redmi Note 9 Pro · Android 13');
+  const list = (await call('GET', '/api/admin/users?q=phone@', { token: admin.token })).body.users;
+  assert.ok(list[0].device);
 });
 
 test('without credentials devices are still saved, and broadcast says push is off', async () => {
