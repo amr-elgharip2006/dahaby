@@ -46,7 +46,7 @@ export function buildApp({
     res.set({
       'access-control-allow-origin': '*',
       'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-      'access-control-allow-headers': 'content-type, x-app-key, authorization',
+      'access-control-allow-headers': 'content-type, x-app-key, authorization, x-device',
     });
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
@@ -59,7 +59,9 @@ export function buildApp({
   const userOf = (req) => {
     const header = req.get('authorization') ?? '';
     const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null;
-    return token && accounts ? { user: accounts.userForToken(token), token } : null;
+    return token && accounts
+      ? { user: accounts.userForToken(token, req.get('x-device')), token }
+      : null;
   };
 
   /** Routes that need a signed-in user put it on req.user. */
@@ -91,14 +93,16 @@ export function buildApp({
     '/auth/register',
     authRoute(async (req, res) => {
       const { email, password, name, gender } = body(req);
-      res.status(201).json(await accounts.register({ email, password, name, gender }));
+      res
+        .status(201)
+        .json(await accounts.register({ email, password, name, gender, device: req.get('x-device') }));
     }),
   );
   app.post(
     '/auth/login',
     authRoute(async (req, res) => {
       const { email, password } = body(req);
-      res.json(await accounts.login({ email, password }));
+      res.json(await accounts.login({ email, password, device: req.get('x-device') }));
     }),
   );
   app.post('/auth/logout', signedIn, (req, res) => {
@@ -220,7 +224,7 @@ export function buildApp({
     signedIn,
     pushRoute((req, res) => {
       const b = body(req);
-      push.saveDevice(req.user.id, b, langOf(b));
+      push.saveDevice(req.user.id, b, langOf(b), req.get('x-device'));
       res.json({ ok: true, push: push.enabled });
     }),
   );
