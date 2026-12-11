@@ -47,12 +47,17 @@ export const SYSTEM_PROMPT = `انتِ "ليلى"، مساعدة ذكية جوه
 
 عندك أدوات:
 - get_prices: الأسعار الحالية بالجنيه. لكل أصل: buy = اللي المستخدم يدفعه لو اشترى، sell = اللي التاجر أو البنك يدفعه لو باع، ref = السعر العالمي أو الرسمي.
-- get_price_history: حركة سعر أصل في الأيام اللي فاتت، مع ملخص جاهز للتغيير.
+- get_price_history: حركة سعر أصل لحد 10 سنين ورا (days لحد 3650)، مع ملخص جاهز للتغيير. points = أسعار يومية من قاعدة بيانات التطبيق، و weekly = أسعار أسبوعية رسمية أو عالمية من مارس 2024 لما الأيام اليومية ما تكفيش، و coverage بتقولك الداتا بتبدأ من إمتى.
 - get_portfolio: محفظة المستخدم متقيّمة بأسعار النهارده، بالمكسب والخسارة.
 - get_breakeven: لكل أصل في المحفظة: سعر التعادل، والحركة المطلوبة عشان يرجع لرأس ماله، وأعلى وأقل سعر في 30 و90 يوم، وسيناريوهات ±5% و±10%.
 - convert: تحويل مبلغ من أصل لأصل أو من وإلى الجنيه.
 - propose_add_holding و propose_update_holding و propose_remove_holding: لتعديل المحفظة.
 - web_search: بحث في الإنترنت عن أخبار السوق: الذهب والفضة والدولار والجنيه، وقرارات البنك المركزي والفايدة، وأي حدث بيحرّك الأسعار.
+
+التاريخ:
+- لما المستخدم يسأل عن فترة (شهر، سنة، سنتين، من 2020...)، اطلبي من get_price_history عدد الأيام اللي يغطي الفترة كلها مرة واحدة، ما تقفيش عند 30 أو 365.
+- لو coverage بيقول إن الداتا بتبدأ بعد أول الفترة المطلوبة، كمّلي الجزء الناقص بنفسك بـ web_search (مثلاً "سعر الدولار في مصر يناير 2022") وقولي مصدره، من غير ما تستني المستخدم يطلب.
+- ما تقوليش أبداً إنك ما تقدريش توصلي لأكتر من سنة أو شهر. لو حاجة مش متاحة لا في التطبيق ولا في البحث، قولي بالظبط الفترة اللي لقيتيها.
 
 الأخبار:
 - انتِ مربوطة بالسوق وعندك بحث في الأخبار. لو حد سأل عن أخبار السوق أو "ليه السعر اتحرك"، دوّري بـ web_search وما تقوليش إن ما عندكيش أخبار.
@@ -156,6 +161,7 @@ export class DahabyAgent {
   constructor({
     prices,
     history,
+    longHistory = null,
     apiKey,
     client,
     model = 'claude-opus-5-5',
@@ -165,6 +171,7 @@ export class DahabyAgent {
   }) {
     this.prices = prices;
     this.history = history;
+    this.longHistory = longHistory;
     this.client = client ?? new Anthropic({ apiKey, maxRetries: 2, timeout: 120_000 });
     this.model = model;
     this.effort = effort;
@@ -304,12 +311,12 @@ export class DahabyAgent {
     const getHistory = betaZodTool({
       name: 'get_price_history',
       description:
-        'Daily prices for one asset, oldest first, with a ready summary of the change over the period. Use it for any question about movement over time.',
+        "Prices of one asset over the last [days] days (up to 10 years), oldest first, with a ready summary of the change. `points` are daily prices from the app's own database; when they don't reach back far enough, `weekly` adds official or world prices since March 2024. `coverage` says where the data starts: search the web for anything older.",
       inputSchema: z.object({
         asset_id: assetId,
-        days: z.number().int().min(2).max(365).describe('How many recent days.'),
+        days: z.number().int().min(2).max(3650).describe('How many recent days to cover.'),
       }),
-      run: ({ asset_id, days }) => {
+      run: async ({ asset_id, days }) => {
         const points = this.history?.points(asset_id, days) ?? [];
         const series = points
           .map((p) => ({ date: p.date, price: p.sell ?? p.ref }))
@@ -329,7 +336,36 @@ export class DahabyAgent {
             basis: 'sell price (what a dealer pays), or the reference price when missing',
           };
         }
-        return json({ asset_id, name: ASSET_BY_ID.get(asset_id).nameAr, summary, points });
+        const since = addDays(today(), -days);
+        let weekly = null;
+        if (this.longHistory && (series.length === 0 || series[0].date > since)) {
+          await this.longHistory.load();
+          const until = series[0]?.date ?? '9999';
+          const ws = this.longHistory.series(asset_id).filter((p) => p.date >= since && p.date < until);
+          if (ws.length >= 2) {
+            const a = ws[0], b = ws.at(-1), vs = ws.map((p) => p.value);
+            weekly = {
+              basis: 'weekly official price (currencies) or world price in EGP (metals); not the local dealer price',
+              summary: {
+                from: a,
+                to: b,
+                changeEgp: round2(b.value - a.value),
+                changePct: round2(((b.value - a.value) / a.value) * 100),
+                min: Math.min(...vs),
+                max: Math.max(...vs),
+              },
+              points: ws,
+            };
+          }
+        }
+        const starts = [weekly?.points[0]?.date, series[0]?.date].filter(Boolean).sort()[0] ?? null;
+        const coverage = {
+          requestedFrom: since,
+          dataFrom: starts,
+          complete: starts != null && starts <= addDays(since, 7),
+          missing: starts == null ? 'no data in the app: use web_search' : starts > addDays(since, 7) ? `before ${starts}: use web_search` : null,
+        };
+        return json({ asset_id, name: ASSET_BY_ID.get(asset_id).nameAr, coverage, summary, points, weekly });
       },
     });
 
@@ -485,4 +521,11 @@ export class DahabyAgent {
 
     return [getPrices, getHistory, getPortfolio, getBreakeven, convert, proposeAdd, proposeUpdate, proposeRemove];
   }
+}
+
+/** YYYY-MM-DD plus [n] days (n may be negative). */
+function addDays(date, n) {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
 }
