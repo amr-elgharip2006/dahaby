@@ -3,17 +3,35 @@
     "short_name": "دهبي",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#F5F5F7",
-    "theme_color": "#C99416",
+    "background_color": "#E9BE4C",
+    "theme_color": "#C8961E",
     "description": "أسعار الدهب والفضة والعملات بالجنيه المصري",
     "lang": "ar",
     "dir": "rtl",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
-        {"src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png"},
-        {"src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png"},
-        {"src": "icons/Icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
-        {"src": "icons/Icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
     ]
 }
