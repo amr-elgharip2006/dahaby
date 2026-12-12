@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:hive_flutter/hive_flutter.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 
 import 'data/api.dart';
@@ -23,43 +24,39 @@ import 'logic/portfolio_cubit.dart';
 import 'logic/prices_cubit.dart';
 import 'logic/settings_cubit.dart';
 import 'logic/spark_cubit.dart';
+import 'router.dart';
 import 'ui/app_frame.dart';
-import 'ui/asset_screen.dart';
 import 'ui/assistant_panel.dart';
-import 'ui/auth_screen.dart';
-import 'ui/home_shell.dart';
 import 'ui/l10n.dart';
 import 'ui/logo.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Future.wait([Hive.initFlutter(), loadDeviceName()]);
-  // The sign-in token and the settings belong to this device, so they stay
-  // in Hive everywhere.
-  final settings = await Hive.openBox<String>(HiveSettingsStore.boxName);
-  final auth = await Hive.openBox<String>(HiveTokenStore.boxName);
-  final tokens = HiveTokenStore(auth);
+  final results = await Future.wait([
+    SharedPreferences.getInstance(),
+    loadDeviceName(),
+  ]);
+  // The sign-in token, the theme and the language are saved with
+  // shared_preferences, so they are still there after the app is closed.
+  final prefs = results.first as SharedPreferences;
+  final tokens = PrefsTokenStore(prefs);
   final api = apiDio(tokens);
 
-  // The copy of the server's data: SQLite on the phone, Hive (IndexedDB)
+  // The copy of the server's data: SQLite on the phone; shared_preferences
   // in the browser, where SQLite is not available.
   final SnapshotCache snapshot;
   final HoldingsCache holdings;
   PriceArchive? archive;
   ProfileCache? profile;
-  final old = await Hive.openBox<String>(HiveHoldingsCache.boxName);
   if (kIsWeb) {
-    snapshot = HiveSnapshotCache(
-      await Hive.openBox<String>(HiveSnapshotCache.boxName),
-    );
-    holdings = HiveHoldingsCache(old);
+    snapshot = PrefsSnapshotCache(prefs);
+    holdings = PrefsHoldingsCache(prefs);
   } else {
     final local = await LocalDb.open(
       sqflite.databaseFactory,
       await sqflite.getDatabasesPath(),
     );
-    await local.importHive(old);
     snapshot = local.snapshot;
     holdings = local.holdings;
     archive = local.archive;
@@ -70,7 +67,7 @@ Future<void> main() async {
     DahabyApp(
       repository: PriceRepository(cache: snapshot, archive: archive),
       portfolioStore: SyncedPortfolioStore(holdings, api),
-      settingsStore: HiveSettingsStore(settings),
+      settingsStore: PrefsSettingsStore(prefs),
       // The agent may call several tools before it answers.
       assistant: AssistantRepository(
         dio: apiDio(tokens, receiveTimeout: const Duration(seconds: 150)),
@@ -125,32 +122,58 @@ class DahabyApp extends StatelessWidget {
             create: (_) => AuthCubit(auth, onSigningOut: push.disable)..start(),
           ),
         ],
-        child: BlocBuilder<SettingsCubit, ThemeMode>(
-          builder: (context, themeMode) => MaterialApp(
-            title: 'Dahaby · دهبي',
-            debugShowCheckedModeBanner: false,
-            scrollBehavior: const AppScrollBehavior(),
-            navigatorKey: appNavigatorKey,
-            navigatorObservers: [PopupObserver()],
-            locale: _syncLang(context.watch<LocaleCubit>().state),
-            supportedLocales: const [Locale('ar'), Locale('en')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            theme: dahabyTheme(Brightness.light),
-            darkTheme: dahabyTheme(Brightness.dark),
-            themeMode: themeMode,
-            // The assistant floats above every page.
-            builder: (context, child) => AppFrame(
-              child: Stack(
-                children: [
-                  child!,
-                  if (context.select(
-                    (AuthCubit c) => c.state.status == AuthStatus.signedIn,
-                  ))
-                    const AssistantBubble(),
-                ],
-              ),
+        child: const _RoutedApp(),
+      ),
+    );
+  }
+}
+
+/// The app itself, with go_router. The router is made once, from the
+/// [AuthCubit], so its guard can check the sign-in.
+class _RoutedApp extends StatefulWidget {
+  const _RoutedApp();
+
+  @override
+  State<_RoutedApp> createState() => _RoutedAppState();
+}
+
+class _RoutedAppState extends State<_RoutedApp> {
+  late final GoRouter _router = buildRouter(context.read<AuthCubit>());
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final themeMode = context.watch<SettingsCubit>().state;
+    return MaterialApp.router(
+      title: 'Dahaby · دهبي',
+      debugShowCheckedModeBanner: false,
+      scrollBehavior: const AppScrollBehavior(),
+      routerConfig: _router,
+      locale: _syncLang(context.watch<LocaleCubit>().state),
+      supportedLocales: const [Locale('ar'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: dahabyTheme(Brightness.light),
+      darkTheme: dahabyTheme(Brightness.dark),
+      themeMode: themeMode,
+      // The assistant floats above every page.
+      builder: (context, child) => AccountWatcher(
+        child: PushOpener(
+          router: _router,
+          child: AppFrame(
+            child: Stack(
+              children: [
+                child!,
+                if (context.select(
+                  (AuthCubit c) => c.state.status == AuthStatus.signedIn,
+                ))
+                  const AssistantBubble(),
+              ],
             ),
-            home: const PushOpener(child: AuthGate()),
           ),
         ),
       ),
@@ -158,14 +181,16 @@ class DahabyApp extends StatelessWidget {
   }
 }
 
-/// Shows the sign-in screen until someone signs in, then the app. Loads that
-/// account's portfolio, and clears it and the chat on sign-out.
-class AuthGate extends StatelessWidget {
-  const AuthGate({super.key});
+/// Loads the signed-in account's portfolio, and clears it and the chat on
+/// sign-out. Which page shows is go_router's job (see `router.dart`).
+class AccountWatcher extends StatelessWidget {
+  const AccountWatcher({super.key, required this.child});
+
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<AuthCubit, AuthState>(
+    return BlocListener<AuthCubit, AuthState>(
       listenWhen: (a, b) => a.user?.id != b.user?.id,
       listener: (context, state) {
         context.read<PortfolioCubit>().useAccount(state.user?.id);
@@ -174,15 +199,7 @@ class AuthGate extends StatelessWidget {
           context.read<PushRepository>().enable(context.isEn ? 'en' : 'ar');
         }
       },
-      buildWhen: (a, b) => a.status != b.status,
-      builder: (context, state) => AnimatedSwitcher(
-        duration: const Duration(milliseconds: 400),
-        child: switch (state.status) {
-          AuthStatus.checking => const SplashScreen(),
-          AuthStatus.signedOut => const AuthScreen(),
-          AuthStatus.signedIn => const HomeShell(),
-        },
-      ),
+      child: child,
     );
   }
 }
@@ -190,8 +207,9 @@ class AuthGate extends StatelessWidget {
 /// Shows notifications that arrive while the app is open, and opens the
 /// asset a tapped price-alert notification was about.
 class PushOpener extends StatefulWidget {
-  const PushOpener({super.key, required this.child});
+  const PushOpener({super.key, required this.router, required this.child});
 
+  final GoRouter router;
   final Widget child;
 
   @override
@@ -212,19 +230,17 @@ class _PushOpenerState extends State<PushOpener> {
     _received = push.received.listen(_show);
     push.initial().then((note) {
       // Let sign-in finish before opening a page over it.
-      if (note != null)
+      if (note != null) {
         Future.delayed(const Duration(seconds: 1), () => _open(note));
+      }
     });
   }
 
   void _open(PushNote note) {
     final asset = note.asset;
-    final nav = appNavigatorKey.currentState;
-    if (asset == null || nav == null) return;
+    if (asset == null) return;
     if (context.read<AuthCubit>().state.status != AuthStatus.signedIn) return;
-    nav.push(
-      MaterialPageRoute<void>(builder: (_) => AssetScreen(assetId: asset)),
-    );
+    widget.router.push(AppRoutes.asset(asset));
   }
 
   /// A banner at the top for a few seconds, like the system's own.
