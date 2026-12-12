@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:hive/hive.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqlite_api.dart';
 
@@ -152,22 +151,6 @@ class LocalDb {
       'gender': row['gender'],
       if (photo is List<int>) 'photo': base64Encode(photo),
     });
-  }
-
-  /// Brings over a portfolio the app saved in Hive before it had SQLite,
-  /// once, so nobody loses holdings (or offline changes) on the update.
-  Future<void> importHive(Box<String> box) async {
-    if (_holdings.isNotEmpty) return;
-    for (final key in box.keys.whereType<String>()) {
-      if (!key.startsWith('holdings:')) continue;
-      final userId = key.substring('holdings:'.length);
-      final list = decodeHoldings(box.get(key));
-      if (list.isEmpty) continue;
-      await holdings.write(userId, list);
-      if (box.get('dirty:$userId') != null) {
-        await holdings.setDirty(userId, true);
-      }
-    }
   }
 
   Future<void> close() => db.close();
