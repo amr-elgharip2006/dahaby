@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:hive/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 import 'device_name.dart';
@@ -10,19 +10,20 @@ abstract class TokenStore {
   Future<void> write(String? token);
 }
 
-class HiveTokenStore implements TokenStore {
-  HiveTokenStore(this._box);
+/// The token in shared_preferences, so the user stays signed in after the
+/// app is closed.
+class PrefsTokenStore implements TokenStore {
+  PrefsTokenStore(this._prefs);
 
-  static const boxName = 'auth';
-  static const _key = 'token';
-  final Box<String> _box;
+  static const _key = 'auth.token';
+  final SharedPreferences _prefs;
 
   @override
-  String? read() => _box.get(_key);
+  String? read() => _prefs.getString(_key);
 
   @override
   Future<void> write(String? token) =>
-      token == null ? _box.delete(_key) : _box.put(_key, token);
+      token == null ? _prefs.remove(_key) : _prefs.setString(_key, token);
 }
 
 class MemoryTokenStore implements TokenStore {
