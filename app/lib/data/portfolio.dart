@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
-import 'package:hive/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'assets.dart';
 import 'price_snapshot.dart';
@@ -101,31 +101,6 @@ abstract class PortfolioStore {
   Future<void> write(List<Holding> holdings);
 }
 
-class HivePortfolioStore implements PortfolioStore {
-  HivePortfolioStore(this._box);
-
-  static const boxName = 'portfolio';
-  static const _key = 'holdings';
-  final Box<String> _box;
-
-  @override
-  List<Holding> read() {
-    final raw = _box.get(_key);
-    if (raw == null) return const [];
-    try {
-      final list = jsonDecode(raw);
-      if (list is! List) return const [];
-      return [for (final h in list.map(Holding.fromJson)) ?h];
-    } catch (_) {
-      return const [];
-    }
-  }
-
-  @override
-  Future<void> write(List<Holding> holdings) =>
-      _box.put(_key, jsonEncode([for (final h in holdings) h.toJson()]));
-}
-
 /// The device copy of each account's portfolio, and whether it has changes
 /// the server has not got yet.
 abstract class HoldingsCache {
@@ -135,27 +110,29 @@ abstract class HoldingsCache {
   Future<void> setDirty(String userId, bool dirty);
 }
 
-/// [HoldingsCache] in a Hive box, used by the web build.
-class HiveHoldingsCache implements HoldingsCache {
-  HiveHoldingsCache(this._box);
+/// [HoldingsCache] in shared_preferences, used by the web build (the phone
+/// keeps it in SQLite).
+class PrefsHoldingsCache implements HoldingsCache {
+  PrefsHoldingsCache(this._prefs);
 
-  static const boxName = 'portfolio';
-  final Box<String> _box;
+  final SharedPreferences _prefs;
 
   @override
   List<Holding> read(String userId) =>
-      decodeHoldings(_box.get('holdings:$userId'));
+      decodeHoldings(_prefs.getString('portfolio.holdings:$userId'));
 
   @override
   Future<void> write(String userId, List<Holding> holdings) =>
-      _box.put('holdings:$userId', encodeHoldings(holdings));
+      _prefs.setString('portfolio.holdings:$userId', encodeHoldings(holdings));
 
   @override
-  bool isDirty(String userId) => _box.get('dirty:$userId') != null;
+  bool isDirty(String userId) =>
+      _prefs.getBool('portfolio.dirty:$userId') ?? false;
 
   @override
-  Future<void> setDirty(String userId, bool dirty) =>
-      dirty ? _box.put('dirty:$userId', '1') : _box.delete('dirty:$userId');
+  Future<void> setDirty(String userId, bool dirty) => dirty
+      ? _prefs.setBool('portfolio.dirty:$userId', true)
+      : _prefs.remove('portfolio.dirty:$userId');
 }
 
 /// The signed-in user's portfolio: kept on the server so it follows the
