@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:hive/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../config.dart';
@@ -14,18 +14,19 @@ abstract class SnapshotCache {
   Future<void> write(String json);
 }
 
-class HiveSnapshotCache implements SnapshotCache {
-  HiveSnapshotCache(this._box);
+/// The last snapshot in shared_preferences, used by the web build (the
+/// phone keeps it in SQLite).
+class PrefsSnapshotCache implements SnapshotCache {
+  PrefsSnapshotCache(this._prefs);
 
-  static const boxName = 'prices';
-  static const _key = 'lastSnapshot';
-  final Box<String> _box;
-
-  @override
-  String? read() => _box.get(_key);
+  static const _key = 'prices.lastSnapshot';
+  final SharedPreferences _prefs;
 
   @override
-  Future<void> write(String json) => _box.put(_key, json);
+  String? read() => _prefs.getString(_key);
+
+  @override
+  Future<void> write(String json) => _prefs.setString(_key, json);
 }
 
 /// Price history saved on the device, so the charts still show the last
