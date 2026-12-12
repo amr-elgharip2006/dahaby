@@ -28,8 +28,7 @@ class AuthState extends Equatable {
 
 /// Who is using the app. Starts by checking the saved token.
 class AuthCubit extends Cubit<AuthState> {
-  AuthCubit(this._repository, {this.onSigningOut})
-    : super(const AuthState());
+  AuthCubit(this._repository, {this.onSigningOut}) : super(const AuthState());
 
   final AuthRepository _repository;
 
