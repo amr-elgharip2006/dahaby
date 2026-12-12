@@ -163,13 +163,14 @@ class AuthRepository {
         options: Options(method: method),
       );
       final user = User.fromJson(res.data?['user']);
-      if (user == null)
+      if (user == null) {
         throw AuthException(
           AppLang.t(
             'رد غير متوقع من السيرفر.',
             'Unexpected reply from the server.',
           ),
         );
+      }
       return await _keep(user);
     } on DioException catch (e) {
       throw AuthException(_messageFor(e));
