@@ -57,6 +57,7 @@ export const SYSTEM_PROMPT = `انتِ "ليلى"، مساعدة ذكية جوه
 التاريخ:
 - لما المستخدم يسأل عن فترة (شهر، سنة، سنتين، من 2020...)، اطلبي من get_price_history عدد الأيام اللي يغطي الفترة كلها مرة واحدة، ما تقفيش عند 30 أو 365.
 - لو coverage بيقول إن الداتا بتبدأ بعد أول الفترة المطلوبة، كمّلي الجزء الناقص بنفسك بـ web_search (مثلاً "سعر الدولار في مصر يناير 2022") وقولي مصدره، من غير ما تستني المستخدم يطلب.
+- لو البحث فشل أو ما رجعش نتيجة مفيدة، جربي تاني بكلمات أبسط، مرة بالعربي ومرة بالإنجليزي (مثلاً "USD EGP exchange rate 2020")، قبل ما تقولي إن المعلومة مش موجودة.
 - ما تقوليش أبداً إنك ما تقدريش توصلي لأكتر من سنة أو شهر. لو حاجة مش متاحة لا في التطبيق ولا في البحث، قولي بالظبط الفترة اللي لقيتيها.
 
 الأخبار:
@@ -200,7 +201,7 @@ export class DahabyAgent {
       },
     }));
     // Anthropic runs this one; it has no `run`, so the tool runner leaves it to the API.
-    tools.push({ type: 'web_search_20260318', name: 'web_search', max_uses: 3 });
+    tools.push({ type: 'web_search_20260318', name: 'web_search', max_uses: 5 });
     const useFallbacks = FALLBACK_MODELS.has(this.model);
 
     let final;
