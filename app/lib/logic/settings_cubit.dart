@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:hive/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Remembers the user's choices between sessions.
 abstract class SettingsStore {
@@ -8,17 +8,19 @@ abstract class SettingsStore {
   Future<void> write(String key, String value);
 }
 
-class HiveSettingsStore implements SettingsStore {
-  HiveSettingsStore(this._box);
+/// The theme and language in shared_preferences: still there after the app
+/// is closed and opened again.
+class PrefsSettingsStore implements SettingsStore {
+  PrefsSettingsStore(this._prefs);
 
-  static const boxName = 'settings';
-  final Box<String> _box;
-
-  @override
-  String? read(String key) => _box.get(key);
+  final SharedPreferences _prefs;
 
   @override
-  Future<void> write(String key, String value) => _box.put(key, value);
+  String? read(String key) => _prefs.getString('settings.$key');
+
+  @override
+  Future<void> write(String key, String value) =>
+      _prefs.setString('settings.$key', value);
 }
 
 /// Light, dark or follow the phone. The app opens in light mode until the
