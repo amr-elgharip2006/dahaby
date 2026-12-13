@@ -1039,11 +1039,11 @@ class _ProposalCard extends StatelessWidget {
         final c = proposal.changes;
         final parts = [
           if (c['quantity'] is num)
-            context.t('الكمية', 'amount') +
-                ' ${quantity((c['quantity'] as num).toDouble())}',
+            '${context.t('الكمية', 'amount')} '
+                '${quantity((c['quantity'] as num).toDouble())}',
           if (c['buyPriceEgp'] is num)
-            context.t('سعر الشراء', 'buy price') +
-                ' ${egp((c['buyPriceEgp'] as num).toDouble())}',
+            '${context.t('سعر الشراء', 'buy price')} '
+                '${egp((c['buyPriceEgp'] as num).toDouble())}',
           if (c['boughtOn'] is String)
             '${context.t('التاريخ', 'date')} ${c['boughtOn']}',
           if (c['note'] is String) context.t('الملاحظة', 'note'),
