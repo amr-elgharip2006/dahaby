@@ -8,6 +8,10 @@
 # The following line activates a set of recommended lints for Flutter apps,
 # packages, and plugins designed to encourage good coding practices.
 analyzer:
+  errors:
+    # The course asks every widget, private ones too, to take a key with
+    # super.key. Private widgets never get one passed, so don't warn.
+    unused_element_parameter: ignore
   exclude:
     - build/**
     - android/**
