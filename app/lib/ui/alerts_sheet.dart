@@ -19,7 +19,10 @@ Future<void> showAlertsSheet(BuildContext context, String assetId) {
     showDragHandle: true,
     builder: (_) => MultiRepositoryProvider(
       providers: [RepositoryProvider.value(value: push)],
-      child: BlocProvider.value(value: prices, child: _AlertsSheet(assetId: assetId)),
+      child: BlocProvider.value(
+        value: prices,
+        child: _AlertsSheet(assetId: assetId),
+      ),
     ),
   );
 }
@@ -63,7 +66,11 @@ class _AlertsSheetState extends State<_AlertsSheet> {
   Future<void> _load() async {
     try {
       final all = await context.read<PushRepository>().alerts();
-      if (mounted) setState(() => _alerts = all.where((a) => a.asset == widget.assetId).toList());
+      if (mounted) {
+        setState(
+          () => _alerts = all.where((a) => a.asset == widget.assetId).toList(),
+        );
+      }
     } on PushException {
       if (mounted) setState(() => _alerts = const []);
     }
@@ -72,7 +79,12 @@ class _AlertsSheetState extends State<_AlertsSheet> {
   Future<void> _add() async {
     final value = double.tryParse(_price.text.trim());
     if (value == null || value <= 0) {
-      setState(() => _error = context.t('اكتب سعر أكبر من صفر', 'Enter a price above zero'));
+      setState(
+        () => _error = context.t(
+          'اكتب سعر أكبر من صفر',
+          'Enter a price above zero',
+        ),
+      );
       return;
     }
     setState(() {
@@ -80,15 +92,19 @@ class _AlertsSheetState extends State<_AlertsSheet> {
       _error = null;
     });
     try {
-      final alert = await context
-          .read<PushRepository>()
-          .addAlert(widget.assetId, above: _above, price: value);
+      final alert = await context.read<PushRepository>().addAlert(
+        widget.assetId,
+        above: _above,
+        price: value,
+      );
       if (mounted) setState(() => _alerts = [alert, ...?_alerts]);
     } on PushException catch (e) {
       if (mounted) {
-        setState(() => _error = e.message == 'offline'
-            ? context.t('مفيش نت، جرّب تاني.', 'No connection, try again.')
-            : context.t('مقدرناش نحفظ التنبيه.', 'Could not save the alert.'));
+        setState(
+          () => _error = e.message == 'offline'
+              ? context.t('مفيش نت، جرّب تاني.', 'No connection, try again.')
+              : context.t('مقدرناش نحفظ التنبيه.', 'Could not save the alert.'),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -110,19 +126,29 @@ class _AlertsSheetState extends State<_AlertsSheet> {
     final now = _now;
     final supported = context.read<PushRepository>().supported;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 24),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                const Icon(Icons.notifications_active_outlined, color: Brand.gold),
+                const Icon(
+                  Icons.notifications_active_outlined,
+                  color: Brand.gold,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    context.t('نبهني على ${context.assetName(widget.assetId)}',
-                        'Alert me on ${context.assetName(widget.assetId)}'),
+                    context.t(
+                      'نبهني على ${context.assetName(widget.assetId)}',
+                      'Alert me on ${context.assetName(widget.assetId)}',
+                    ),
                     style: theme.textTheme.titleLarge,
                   ),
                 ),
@@ -131,17 +157,25 @@ class _AlertsSheetState extends State<_AlertsSheet> {
             if (now != null) ...[
               const SizedBox(height: 6),
               Text(
-                context.t('السعر دلوقتي ${price(now)} ${context.pound}',
-                    'Now ${price(now)} ${context.pound}'),
-                style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
+                context.t(
+                  'السعر دلوقتي ${price(now)} ${context.pound}',
+                  'Now ${price(now)} ${context.pound}',
+                ),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.hintColor,
+                ),
               ),
             ],
             if (!supported) ...[
               const SizedBox(height: 10),
               Text(
-                context.t('التنبيهات بتوصل على الموبايل بس، مش على المتصفح.',
-                    'Alerts arrive on the phone app, not in the browser.'),
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
+                context.t(
+                  'التنبيهات بتوصل على الموبايل بس، مش على المتصفح.',
+                  'Alerts arrive on the phone app, not in the browser.',
+                ),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.hintColor,
+                ),
               ),
             ],
             const SizedBox(height: 16),
@@ -164,8 +198,12 @@ class _AlertsSheetState extends State<_AlertsSheet> {
             const SizedBox(height: 12),
             TextField(
               controller: _price,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+              ],
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(
                 labelText: context.t('السعر', 'Price'),
@@ -182,12 +220,22 @@ class _AlertsSheetState extends State<_AlertsSheet> {
             ),
             const SizedBox(height: 20),
             if (_alerts == null)
-              const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: CircularProgressIndicator(),
+                ),
+              )
             else if (_alerts!.isEmpty)
               Text(
-                context.t('مفيش تنبيهات على السعر ده لسه.', 'No alerts on this price yet.'),
+                context.t(
+                  'مفيش تنبيهات على السعر ده لسه.',
+                  'No alerts on this price yet.',
+                ),
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.hintColor,
+                ),
               )
             else
               ..._alerts!.map(
