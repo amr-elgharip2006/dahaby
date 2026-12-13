@@ -131,7 +131,7 @@ class DahabyApp extends StatelessWidget {
 /// The app itself, with go_router. The router is made once, from the
 /// [AuthCubit], so its guard can check the sign-in.
 class _RoutedApp extends StatefulWidget {
-  const _RoutedApp();
+  const _RoutedApp({super.key});
 
   @override
   State<_RoutedApp> createState() => _RoutedAppState();
@@ -282,6 +282,7 @@ class _PushOpenerState extends State<PushOpener> {
 
 class _PushBanner extends StatelessWidget {
   const _PushBanner({
+    super.key,
     required this.note,
     required this.onTap,
     required this.onDismiss,
