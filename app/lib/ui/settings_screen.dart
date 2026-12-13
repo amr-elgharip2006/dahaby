@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import '../router.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,9 +16,7 @@ import 'user_avatar.dart';
 
 /// Opens settings as a page that slides in, like any app.
 void openSettings(BuildContext context) {
-  Navigator.of(
-    context,
-  ).push(CupertinoPageRoute<void>(builder: (_) => const SettingsScreen()));
+  context.push(AppRoutes.settings);
 }
 
 /// The account, the look, the language and signing out.
@@ -313,7 +313,7 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     if (yes != true || !context.mounted) return;
-    Navigator.of(context).popUntil((r) => r.isFirst);
+    context.go(AppRoutes.home);
     await auth.logout();
   }
 
@@ -343,7 +343,7 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     if (yes != true || !context.mounted) return;
-    Navigator.of(context).popUntil((r) => r.isFirst);
+    context.go(AppRoutes.home);
     await auth.deleteAccount();
   }
 
