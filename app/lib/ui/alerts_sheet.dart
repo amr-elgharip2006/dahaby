@@ -28,7 +28,7 @@ Future<void> showAlertsSheet(BuildContext context, String assetId) {
 }
 
 class _AlertsSheet extends StatefulWidget {
-  const _AlertsSheet({required this.assetId});
+  const _AlertsSheet({super.key, required this.assetId});
 
   final String assetId;
 
