@@ -359,8 +359,9 @@ class _ConverterScreenState extends State<ConverterScreen> {
                               snapshot: snapshot,
                               basis: RateBasis.official,
                             );
-                            if (mid == null || mid <= result)
+                            if (mid == null || mid <= result) {
                               return const SizedBox.shrink();
+                            }
                             final cost = mid - result;
                             return Padding(
                               padding: const EdgeInsets.only(top: 10),
