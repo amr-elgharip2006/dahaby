@@ -96,7 +96,7 @@ class AppFrame extends StatelessWidget {
 }
 
 class _Glow extends StatelessWidget {
-  const _Glow({required this.color});
+  const _Glow({super.key, required this.color});
 
   final Color color;
 
@@ -115,7 +115,7 @@ class _Glow extends StatelessWidget {
 
 /// The words beside the phone on a big screen.
 class _Pitch extends StatelessWidget {
-  const _Pitch();
+  const _Pitch({super.key});
 
   @override
   Widget build(BuildContext context) {
