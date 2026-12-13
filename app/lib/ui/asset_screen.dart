@@ -1,4 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
+import 'package:go_router/go_router.dart';
+import '../router.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +10,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/assets.dart';
 import '../data/history_point.dart';
-import '../data/price_repository.dart';
 import '../data/price_snapshot.dart';
 import '../logic/history_cubit.dart';
 import '../logic/prices_cubit.dart';
@@ -24,17 +25,10 @@ import 'theme.dart';
 final _dayMonth = DateFormat('d MMM', 'en_US');
 final _dayMonthYear = DateFormat('d MMM yyyy', 'en_US');
 
-/// Opens the full page of one asset: price, chart and history.
+/// Opens the full page of one asset: price, chart and history. The asset id
+/// goes in the address (`/asset/gold21`), see `router.dart`.
 void openAsset(BuildContext context, String assetId) {
-  final repository = context.read<PriceRepository>();
-  Navigator.of(context).push(
-    CupertinoPageRoute<void>(
-      builder: (_) => BlocProvider(
-        create: (_) => HistoryCubit(repository, assetId: assetId)..load(),
-        child: AssetScreen(assetId: assetId),
-      ),
-    ),
-  );
+  context.push(AppRoutes.asset(assetId));
 }
 
 /// One asset on its own page.
