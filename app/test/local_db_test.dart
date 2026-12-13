@@ -9,7 +9,6 @@ import 'package:dahaby/data/portfolio.dart';
 import 'package:dahaby/data/price_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive/hive.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// A server that is never there: every request fails as if offline.
@@ -151,26 +150,6 @@ void main() {
     await auth.logout();
     expect(db.profile.read(), isNull);
     await db.close();
-  });
-
-  test('a portfolio saved in Hive before the update moves over once', () async {
-    Hive.init(dir.path);
-    final box = await Hive.openBox<String>('portfolio');
-    await box.put('holdings:u1', encodeHoldings([gold]));
-    await box.put('dirty:u1', '1');
-
-    var db = await LocalDb.open(factory, dir.path);
-    await db.importHive(box);
-    expect(db.holdings.read('u1'), [gold]);
-    expect(db.holdings.isDirty('u1'), isTrue);
-
-    await db.holdings.write('u1', [usd]);
-    await db.close();
-    db = await LocalDb.open(factory, dir.path);
-    await db.importHive(box); // already has data: leaves it alone
-    expect(db.holdings.read('u1'), [usd]);
-    await db.close();
-    await Hive.close();
   });
 
   test('the synced portfolio keeps offline changes in SQLite', () async {

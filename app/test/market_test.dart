@@ -9,6 +9,7 @@ import 'package:dahaby/logic/history_cubit.dart';
 import 'package:dahaby/logic/portfolio_cubit.dart';
 import 'package:dahaby/logic/prices_cubit.dart';
 import 'package:dahaby/logic/spark_cubit.dart';
+import 'package:dahaby/router.dart';
 import 'package:dahaby/ui/asset_screen.dart';
 import 'package:dahaby/ui/assistant_panel.dart';
 import 'package:dahaby/ui/calculator_screen.dart';
@@ -16,6 +17,7 @@ import 'package:dahaby/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockRepository extends Mock implements PriceRepository {}
@@ -138,18 +140,24 @@ void main() {
         value: repo,
         child: BlocProvider.value(
           value: prices,
-          child: MaterialApp(
+          child: MaterialApp.router(
             locale: const Locale('ar'),
             supportedLocales: const [Locale('ar'), Locale('en')],
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
             theme: dahabyTheme(Brightness.light),
-            home: Builder(
-              builder: (context) => Scaffold(
-                body: TextButton(
-                  onPressed: () => openAsset(context, 'gold21'),
-                  child: const Text('افتح'),
+            routerConfig: GoRouter(
+              routes: [
+                GoRoute(
+                  path: '/',
+                  builder: (context, state) => Scaffold(
+                    body: TextButton(
+                      onPressed: () => openAsset(context, 'gold21'),
+                      child: const Text('افتح'),
+                    ),
+                  ),
                 ),
-              ),
+                assetRoute(),
+              ],
             ),
           ),
         ),
