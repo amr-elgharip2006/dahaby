@@ -506,6 +506,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
 
 class _Side extends StatelessWidget {
   const _Side({
+    super.key,
     required this.label,
     required this.code,
     required this.onPick,
@@ -574,7 +575,7 @@ class _Side extends StatelessWidget {
 }
 
 class _RateLine extends StatelessWidget {
-  const _RateLine({required this.icon, required this.text});
+  const _RateLine({super.key, required this.icon, required this.text});
 
   final IconData icon;
   final String text;
@@ -600,7 +601,7 @@ class _RateLine extends StatelessWidget {
 }
 
 class _CurrencyPicker extends StatefulWidget {
-  const _CurrencyPicker({required this.selected});
+  const _CurrencyPicker({super.key, required this.selected});
 
   final String selected;
 
