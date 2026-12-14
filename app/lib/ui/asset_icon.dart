@@ -103,7 +103,7 @@ class AssetIcon extends StatelessWidget {
 
 /// A round flag with the currency's symbol on a small tag.
 class _Flag extends StatelessWidget {
-  const _Flag(this.code, {required this.size});
+  const _Flag(this.code, {super.key, required this.size});
 
   final String code;
   final double size;
@@ -174,7 +174,12 @@ class _Flag extends StatelessWidget {
 }
 
 class _Bar extends StatelessWidget {
-  const _Bar({required this.label, required this.colors, required this.ink});
+  const _Bar({
+    super.key,
+    required this.label,
+    required this.colors,
+    required this.ink,
+  });
 
   final String label;
   final List<Color> colors;
@@ -320,7 +325,7 @@ class _BarPainter extends CustomPainter {
 
 /// The Egyptian gold pound: a minted coin with a ridged rim.
 class _Coin extends StatelessWidget {
-  const _Coin();
+  const _Coin({super.key});
 
   @override
   Widget build(BuildContext context) {
