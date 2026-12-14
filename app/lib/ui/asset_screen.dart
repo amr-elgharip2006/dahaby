@@ -107,7 +107,7 @@ class ChartScreen extends StatelessWidget {
 }
 
 class _AssetPicker extends StatelessWidget {
-  const _AssetPicker({required this.selected, required this.onPick});
+  const _AssetPicker({super.key, required this.selected, required this.onPick});
 
   final String selected;
   final ValueChanged<String> onPick;
@@ -460,7 +460,7 @@ String _rangeLabel(BuildContext context, int days) => switch (days) {
 };
 
 class _RangePicker extends StatelessWidget {
-  const _RangePicker({required this.days, required this.onPick});
+  const _RangePicker({super.key, required this.days, required this.onPick});
 
   final int days;
   final ValueChanged<int> onPick;
@@ -528,6 +528,7 @@ class _RangePicker extends StatelessWidget {
 
 class _Chart extends StatelessWidget {
   const _Chart({
+    super.key,
     required this.points,
     required this.color,
     required this.onTouch,
@@ -653,7 +654,7 @@ class _Chart extends StatelessWidget {
 }
 
 class _Stats extends StatelessWidget {
-  const _Stats({required this.points, required this.format});
+  const _Stats({super.key, required this.points, required this.format});
 
   final List<HistoryPoint> points;
   final String Function(double?) format;
@@ -710,7 +711,7 @@ class _Stats extends StatelessWidget {
 }
 
 class _QuoteGrid extends StatelessWidget {
-  const _QuoteGrid({required this.quote, required this.asset});
+  const _QuoteGrid({super.key, required this.quote, required this.asset});
 
   final Quote? quote;
   final Asset asset;
@@ -775,6 +776,7 @@ class _QuoteGrid extends StatelessWidget {
 
 class _Tile extends StatelessWidget {
   const _Tile({
+    super.key,
     required this.icon,
     required this.label,
     required this.value,
