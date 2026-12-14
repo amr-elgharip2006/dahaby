@@ -131,7 +131,7 @@ class PortfolioScreen extends StatelessWidget {
 /// The account card: total value, today's move, profit, and how the money is
 /// split between gold, silver and currencies.
 class _TotalCard extends StatelessWidget {
-  const _TotalCard({required this.valuation, required this.today});
+  const _TotalCard({super.key, required this.valuation, required this.today});
 
   final PortfolioValuation valuation;
   final double? today;
@@ -306,7 +306,7 @@ class _TotalCard extends StatelessWidget {
 /// "حلل محفظتي": asks the agent for break-even points, past ranges and
 /// what-if scenarios. Framed as numbers, never advice or a forecast.
 class _AnalysisCard extends StatefulWidget {
-  const _AnalysisCard();
+  const _AnalysisCard({super.key});
 
   @override
   State<_AnalysisCard> createState() => _AnalysisCardState();
@@ -448,7 +448,7 @@ class _AnalysisCardState extends State<_AnalysisCard> {
 }
 
 class _HoldingCard extends StatelessWidget {
-  const _HoldingCard(this.item, this.todayPct);
+  const _HoldingCard(this.item, this.todayPct, {super.key});
 
   final HoldingValue item;
   final double? todayPct;
@@ -595,7 +595,7 @@ class _HoldingCard extends StatelessWidget {
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty();
+  const _Empty({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -662,7 +662,7 @@ Future<void> showHoldingSheet(BuildContext context, {Holding? existing}) {
 }
 
 class _HoldingForm extends StatefulWidget {
-  const _HoldingForm({this.existing});
+  const _HoldingForm({super.key, this.existing});
 
   final Holding? existing;
 
