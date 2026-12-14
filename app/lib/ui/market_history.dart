@@ -181,7 +181,12 @@ class PoundHistoryCard extends StatelessWidget {
 }
 
 class _Then extends StatelessWidget {
-  const _Then({required this.label, required this.value, this.color});
+  const _Then({
+    super.key,
+    required this.label,
+    required this.value,
+    this.color,
+  });
 
   final String label;
   final String value;
@@ -214,7 +219,7 @@ class _Then extends StatelessWidget {
 }
 
 class _EventRow extends StatelessWidget {
-  const _EventRow({required this.event, required this.last});
+  const _EventRow({super.key, required this.event, required this.last});
 
   final PoundEvent event;
   final bool last;
