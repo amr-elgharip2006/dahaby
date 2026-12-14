@@ -412,7 +412,7 @@ class SettingsScreen extends StatelessWidget {
 }
 
 class _AvatarSheet extends StatefulWidget {
-  const _AvatarSheet();
+  const _AvatarSheet({super.key});
 
   @override
   State<_AvatarSheet> createState() => _AvatarSheetState();
@@ -582,7 +582,7 @@ class _AvatarSheetState extends State<_AvatarSheet> {
 }
 
 class _PasswordSheet extends StatefulWidget {
-  const _PasswordSheet();
+  const _PasswordSheet({super.key});
 
   @override
   State<_PasswordSheet> createState() => _PasswordSheetState();
@@ -690,7 +690,7 @@ class _PasswordSheetState extends State<_PasswordSheet> {
 
 /// A titled, rounded group of rows, like iOS settings.
 class _Group extends StatelessWidget {
-  const _Group({this.title, required this.children});
+  const _Group({super.key, this.title, required this.children});
 
   final String? title;
   final List<Widget> children;
@@ -809,7 +809,7 @@ class _Row extends StatelessWidget {
 }
 
 class _Seg extends StatelessWidget {
-  const _Seg(this.icon, this.label);
+  const _Seg(this.icon, this.label, {super.key});
 
   final IconData icon;
   final String label;
@@ -831,7 +831,7 @@ class _Seg extends StatelessWidget {
 }
 
 class _Tag extends StatelessWidget {
-  const _Tag(this.label);
+  const _Tag(this.label, {super.key});
 
   final String label;
 
