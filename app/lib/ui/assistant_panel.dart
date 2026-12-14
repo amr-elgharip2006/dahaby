@@ -311,6 +311,7 @@ class _AssistantBubbleState extends State<AssistantBubble>
 /// What the assistant says by itself next to its button.
 class _HintBalloon extends StatelessWidget {
   const _HintBalloon({
+    super.key,
     required this.width,
     required this.text,
     required this.onClose,
@@ -381,7 +382,7 @@ class _HintBalloon extends StatelessWidget {
 }
 
 class _BubbleFace extends StatelessWidget {
-  const _BubbleFace({required this.pulse, required this.size});
+  const _BubbleFace({super.key, required this.pulse, required this.size});
 
   final Animation<double> pulse;
   final double size;
@@ -614,7 +615,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header();
+  const _Header({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -676,7 +677,7 @@ class _Header extends StatelessWidget {
 }
 
 class _Welcome extends StatelessWidget {
-  const _Welcome({required this.scroll, required this.onPick});
+  const _Welcome({super.key, required this.scroll, required this.onPick});
 
   final ScrollController scroll;
   final void Function(String) onPick;
@@ -777,6 +778,7 @@ class _Welcome extends StatelessWidget {
 
 class _InsightCard extends StatelessWidget {
   const _InsightCard({
+    super.key,
     required this.text,
     required this.ask,
     required this.onPick,
@@ -836,7 +838,7 @@ class _InsightCard extends StatelessWidget {
 
 /// Chips under the last reply that keep the chat going.
 class _FollowUps extends StatelessWidget {
-  const _FollowUps({required this.options, required this.onPick});
+  const _FollowUps({super.key, required this.options, required this.onPick});
 
   final List<FollowUp> options;
   final void Function(String) onPick;
@@ -871,7 +873,7 @@ class _FollowUps extends StatelessWidget {
 }
 
 class _Typing extends StatefulWidget {
-  const _Typing();
+  const _Typing({super.key});
 
   @override
   State<_Typing> createState() => _TypingState();
@@ -930,7 +932,7 @@ class _TypingState extends State<_Typing> {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.index, required this.entry});
+  const _Bubble({super.key, required this.index, required this.entry});
 
   final int index;
   final ChatEntry entry;
@@ -999,6 +1001,7 @@ class _Bubble extends StatelessWidget {
 
 class _ProposalCard extends StatelessWidget {
   const _ProposalCard({
+    super.key,
     required this.index,
     required this.proposal,
     required this.status,
@@ -1117,7 +1120,7 @@ class _ProposalCard extends StatelessWidget {
 }
 
 class _Status extends StatelessWidget {
-  const _Status(this.text);
+  const _Status(this.text, {super.key});
   final String text;
 
   @override
@@ -1129,7 +1132,7 @@ class _Status extends StatelessWidget {
 
 /// One thing the agent did, like "شافت الأسعار".
 class _StepChip extends StatelessWidget {
-  const _StepChip(this.tool);
+  const _StepChip(this.tool, {super.key});
 
   final String tool;
 
