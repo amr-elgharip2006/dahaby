@@ -334,7 +334,11 @@ class _AuthScreenState extends State<AuthScreen> {
 }
 
 class _ModeSwitch extends StatelessWidget {
-  const _ModeSwitch({required this.register, required this.onChanged});
+  const _ModeSwitch({
+    super.key,
+    required this.register,
+    required this.onChanged,
+  });
 
   final bool register;
   final ValueChanged<bool> onChanged;
@@ -453,7 +457,7 @@ class _GoldButton extends StatelessWidget {
 }
 
 class _ErrorLine extends StatelessWidget {
-  const _ErrorLine(this.message);
+  const _ErrorLine(this.message, {super.key});
   final String message;
 
   @override
@@ -486,7 +490,7 @@ class _ErrorLine extends StatelessWidget {
 
 /// Glowing gold and blue light behind the glass.
 class _Backdrop extends StatelessWidget {
-  const _Backdrop();
+  const _Backdrop({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -526,7 +530,7 @@ class SplashScreen extends StatelessWidget {
 
 /// Switches between العربية and English before signing in.
 class _LanguageButton extends StatelessWidget {
-  const _LanguageButton();
+  const _LanguageButton({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -551,6 +555,7 @@ class _LanguageButton extends StatelessWidget {
 /// a face that looks like its owner.
 class _ProfileStart extends StatelessWidget {
   const _ProfileStart({
+    super.key,
     required this.gender,
     required this.photo,
     required this.onGender,
