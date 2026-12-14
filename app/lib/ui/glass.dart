@@ -213,6 +213,7 @@ class GlassTabBar extends StatelessWidget {
 
 class _TabFace extends StatelessWidget {
   const _TabFace({
+    super.key,
     required this.tab,
     required this.selected,
     required this.selectedColor,
