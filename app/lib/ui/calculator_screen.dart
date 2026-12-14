@@ -262,7 +262,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
 }
 
 class _ResultCard extends StatelessWidget {
-  const _ResultCard({required this.rows});
+  const _ResultCard({super.key, required this.rows});
 
   final List<(String, double?, bool)> rows;
 
@@ -317,7 +317,7 @@ class _ResultCard extends StatelessWidget {
 }
 
 class _UnitsCard extends StatelessWidget {
-  const _UnitsCard({required this.units, required this.unitName});
+  const _UnitsCard({super.key, required this.units, required this.unitName});
 
   final double? units;
   final String unitName;
