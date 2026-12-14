@@ -179,7 +179,7 @@ class _MarketScreenState extends State<MarketScreen> {
 }
 
 class _ConnectionChip extends StatelessWidget {
-  const _ConnectionChip(this.connection);
+  const _ConnectionChip(this.connection, {super.key});
 
   final Connection connection;
 
@@ -218,6 +218,7 @@ class _ConnectionChip extends StatelessWidget {
 
 class _HeroCard extends StatelessWidget {
   const _HeroCard({
+    super.key,
     required this.assetId,
     required this.quote,
     required this.spark,
@@ -296,7 +297,7 @@ class _HeroCard extends StatelessWidget {
 
 /// The world ounce prices in USD and the official dollar rate.
 class _WorldStrip extends StatelessWidget {
-  const _WorldStrip(this.world);
+  const _WorldStrip(this.world, {super.key});
 
   final WorldPrices world;
 
@@ -344,7 +345,7 @@ class _WorldStrip extends StatelessWidget {
 }
 
 class _Filters extends StatelessWidget {
-  const _Filters({required this.value, required this.onChanged});
+  const _Filters({super.key, required this.value, required this.onChanged});
 
   final AssetKind? value;
   final ValueChanged<AssetKind?> onChanged;
@@ -377,7 +378,7 @@ class _Filters extends StatelessWidget {
 }
 
 class _BoardHeader extends StatelessWidget {
-  const _BoardHeader();
+  const _BoardHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -415,6 +416,7 @@ class _BoardHeader extends StatelessWidget {
 
 class _BoardRow extends StatelessWidget {
   const _BoardRow({
+    super.key,
     required this.asset,
     required this.quote,
     required this.spark,
@@ -495,7 +497,7 @@ class _BoardRow extends StatelessWidget {
 }
 
 class _StaleBanner extends StatelessWidget {
-  const _StaleBanner();
+  const _StaleBanner({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -528,7 +530,7 @@ class _StaleBanner extends StatelessWidget {
 }
 
 class _Footer extends StatelessWidget {
-  const _Footer(this.snapshot);
+  const _Footer(this.snapshot, {super.key});
 
   final PriceSnapshot snapshot;
 
@@ -568,7 +570,7 @@ class _Footer extends StatelessWidget {
 }
 
 class _NoData extends StatelessWidget {
-  const _NoData();
+  const _NoData({super.key});
 
   @override
   Widget build(BuildContext context) {
