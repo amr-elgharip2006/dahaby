@@ -100,9 +100,7 @@ class PoundHistoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final colors = MarketColors.of(context);
     final start = poundEvents.first.before;
     final now = today;
     return Container(
@@ -121,45 +119,12 @@ class PoundHistoryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(LucideIcons.history, size: 20, color: scheme.primary),
-              const SizedBox(width: 8),
-              Text(
-                context.t('الجنيه عبر السنين', 'The pound through the years'),
-                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-              ),
-            ],
-          ),
+          const _HistoryTitle(),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              _Then(
-                label: context.t('أكتوبر 2016', 'Oct 2016'),
-                value: egp(start),
-              ),
-              Expanded(
-                child: Icon(
-                  context.isEn ? LucideIcons.arrowRight : LucideIcons.arrowLeft,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              _Then(
-                label: context.t('النهارده', 'Today'),
-                value: egp(now),
-                color: colors.loss,
-              ),
-            ],
-          ),
+          _ThenAndNow(start: start, now: now),
           if (now != null) ...[
             const SizedBox(height: 10),
-            Text(
-              context.t(
-                'الدولار بقى بـ ${(now / start).toStringAsFixed(1)} أضعاف سعره قبل التعويم الأول، يعني الـ 1000 جنيه سنة 2016 كانت بتجيب ${(1000 / start).round()} دولار، ودلوقتي بتجيب ${(1000 / now).round()}.',
-                'The dollar now costs ${(now / start).toStringAsFixed(1)}× what it did before the first float: 1000 pounds bought ${(1000 / start).round()} dollars in 2016, and buys ${(1000 / now).round()} today.',
-              ),
-              style: text.bodyMedium?.copyWith(height: 1.5),
-            ),
+            _HistorySummary(start: start, now: now),
           ],
           const SizedBox(height: 14),
           for (var i = poundEvents.length - 1; i >= 0; i--)
@@ -171,11 +136,83 @@ class PoundHistoryCard extends StatelessWidget {
                 'الأرقام تقريبية من السعر الرسمي للبنك المركزي.',
                 'Approximate figures from the central bank\'s official rate.',
               ),
-              style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+              style: Theme.of(
+                context,
+              ).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _HistoryTitle extends StatelessWidget {
+  const _HistoryTitle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(
+          LucideIcons.history,
+          size: 20,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        const SizedBox(width: 8),
+        Text(
+          context.t('الجنيه عبر السنين', 'The pound through the years'),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+        ),
+      ],
+    );
+  }
+}
+
+/// The dollar before the first float, an arrow, and the dollar today.
+class _ThenAndNow extends StatelessWidget {
+  const _ThenAndNow({super.key, required this.start, required this.now});
+
+  final double start;
+  final double? now;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _Then(label: context.t('أكتوبر 2016', 'Oct 2016'), value: egp(start)),
+        Expanded(
+          child: Icon(
+            context.isEn ? LucideIcons.arrowRight : LucideIcons.arrowLeft,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        _Then(
+          label: context.t('النهارده', 'Today'),
+          value: egp(now),
+          color: MarketColors.of(context).loss,
+        ),
+      ],
+    );
+  }
+}
+
+class _HistorySummary extends StatelessWidget {
+  const _HistorySummary({super.key, required this.start, required this.now});
+
+  final double start;
+  final double now;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      context.t(
+        'الدولار بقى بـ ${(now / start).toStringAsFixed(1)} أضعاف سعره قبل التعويم الأول، يعني الـ 1000 جنيه سنة 2016 كانت بتجيب ${(1000 / start).round()} دولار، ودلوقتي بتجيب ${(1000 / now).round()}.',
+        'The dollar now costs ${(now / start).toStringAsFixed(1)}× what it did before the first float: 1000 pounds bought ${(1000 / start).round()} dollars in 2016, and buys ${(1000 / now).round()} today.',
+      ),
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
     );
   }
 }
@@ -218,6 +255,36 @@ class _Then extends StatelessWidget {
   }
 }
 
+const _monthsEn = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+const _monthsAr = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+];
+
 class _EventRow extends StatelessWidget {
   const _EventRow({super.key, required this.event, required this.last});
 
@@ -226,112 +293,101 @@ class _EventRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    final colors = MarketColors.of(context);
-    final months = context.isEn
-        ? const [
-            'Jan',
-            'Feb',
-            'Mar',
-            'Apr',
-            'May',
-            'Jun',
-            'Jul',
-            'Aug',
-            'Sep',
-            'Oct',
-            'Nov',
-            'Dec',
-          ]
-        : const [
-            'يناير',
-            'فبراير',
-            'مارس',
-            'أبريل',
-            'مايو',
-            'يونيو',
-            'يوليو',
-            'أغسطس',
-            'سبتمبر',
-            'أكتوبر',
-            'نوفمبر',
-            'ديسمبر',
-          ];
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: 22,
-            child: Column(
-              children: [
-                const SizedBox(height: 4),
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: colors.loss,
-                    border: Border.all(color: scheme.surface, width: 2),
-                  ),
-                ),
-                if (!last)
-                  Expanded(
-                    child: Container(width: 2, color: scheme.outlineVariant),
-                  ),
-              ],
-            ),
-          ),
+          _TimelineMarker(last: last),
           const SizedBox(width: 8),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(bottom: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.t(event.titleAr, event.titleEn),
-                          style: text.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        '${months[event.date.month - 1]} ${event.date.year}',
-                        style: text.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${egp(event.before)} → ${egp(event.after)}   ${signedPct(event.changePct)}',
-                    textDirection: TextDirection.ltr,
-                    style: text.labelLarge?.copyWith(
-                      color: colors.loss,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: tabular,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    context.t(event.bodyAr, event.bodyEn),
-                    style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      height: 1.45,
-                    ),
-                  ),
-                ],
-              ),
+              child: _EventDetails(event: event),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The dot for one event, and the line down to the next unless it is last.
+class _TimelineMarker extends StatelessWidget {
+  const _TimelineMarker({super.key, required this.last});
+
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 22,
+      child: Column(
+        children: [
+          const SizedBox(height: 4),
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: MarketColors.of(context).loss,
+              border: Border.all(color: scheme.surface, width: 2),
+            ),
+          ),
+          if (!last)
+            Expanded(child: Container(width: 2, color: scheme.outlineVariant)),
+        ],
+      ),
+    );
+  }
+}
+
+class _EventDetails extends StatelessWidget {
+  const _EventDetails({super.key, required this.event});
+
+  final PoundEvent event;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final months = context.isEn ? _monthsEn : _monthsAr;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                context.t(event.titleAr, event.titleEn),
+                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+            Text(
+              '${months[event.date.month - 1]} ${event.date.year}',
+              style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          '${egp(event.before)} → ${egp(event.after)}   ${signedPct(event.changePct)}',
+          textDirection: TextDirection.ltr,
+          style: text.labelLarge?.copyWith(
+            color: MarketColors.of(context).loss,
+            fontWeight: FontWeight.w800,
+            fontFeatures: tabular,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          context.t(event.bodyAr, event.bodyEn),
+          style: text.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+            height: 1.45,
+          ),
+        ),
+      ],
     );
   }
 }
