@@ -74,261 +74,305 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     return Theme(
       data: dahabyTheme(Brightness.dark),
-      child: Builder(
-        builder: (context) {
-          final text = Theme.of(context).textTheme;
-          final state = context.watch<AuthCubit>().state;
-          return Scaffold(
-            backgroundColor: const Color(0xFF07090F),
-            body: Stack(
+      child: _AuthLayout(
+        card: Form(
+          key: _form,
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Positioned.fill(child: _Backdrop()),
-                const SafeArea(
-                  child: Align(
-                    alignment: AlignmentDirectional.topEnd,
-                    child: Padding(
-                      padding: EdgeInsets.all(12),
-                      child: _LanguageButton(),
-                    ),
-                  ),
+                _ModeSwitch(
+                  register: _register,
+                  onChanged: (v) {
+                    context.read<AuthCubit>().clearError();
+                    setState(() => _register = v);
+                  },
                 ),
-                SafeArea(
-                  child: Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(22),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        child: Column(
-                          children: [
-                            const DahabyLogo(size: 76),
-                            const SizedBox(height: 14),
-                            Text(
-                              context.t('دهبي', 'Dahaby'),
-                              style: text.displaySmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                            Text(
-                              context.t(
-                                'بورصة الدهب والعملات في جيبك',
-                                'The gold & currency market in your pocket',
-                              ),
-                              style: text.bodyLarge?.copyWith(
-                                color: const Color(0xFFB9C2D3),
-                              ),
-                            ),
-                            const SizedBox(height: 26),
-                            LiquidGlass(
-                              padding: const EdgeInsets.fromLTRB(
-                                20,
-                                18,
-                                20,
-                                20,
-                              ),
-                              child: Form(
-                                key: _form,
-                                child: AutofillGroup(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      _ModeSwitch(
-                                        register: _register,
-                                        onChanged: (v) {
-                                          context
-                                              .read<AuthCubit>()
-                                              .clearError();
-                                          setState(() => _register = v);
-                                        },
-                                      ),
-                                      const SizedBox(height: 18),
-                                      AnimatedSize(
-                                        duration: const Duration(
-                                          milliseconds: 250,
-                                        ),
-                                        child: _register
-                                            ? Padding(
-                                                padding: const EdgeInsets.only(
-                                                  bottom: 12,
-                                                ),
-                                                child: Column(
-                                                  children: [
-                                                    _ProfileStart(
-                                                      gender: _gender,
-                                                      photo: _photo,
-                                                      onGender: (g) => setState(
-                                                        () => _gender = g,
-                                                      ),
-                                                      onPhoto: _pickPhoto,
-                                                    ),
-                                                    const SizedBox(height: 12),
-                                                    TextFormField(
-                                                      key: const Key(
-                                                        'auth-name',
-                                                      ),
-                                                      controller: _name,
-                                                      textInputAction:
-                                                          TextInputAction.next,
-                                                      autofillHints: const [
-                                                        AutofillHints.name,
-                                                      ],
-                                                      decoration:
-                                                          InputDecoration(
-                                                            labelText: context
-                                                                .t(
-                                                                  'اسمك',
-                                                                  'Your name',
-                                                                ),
-                                                            prefixIcon:
-                                                                const Icon(
-                                                                  LucideIcons
-                                                                      .user,
-                                                                ),
-                                                          ),
-                                                      validator: (v) =>
-                                                          (v ?? '')
-                                                              .trim()
-                                                              .isEmpty
-                                                          ? context.t(
-                                                              'اكتب اسمك',
-                                                              'Enter your name',
-                                                            )
-                                                          : null,
-                                                    ),
-                                                  ],
-                                                ),
-                                              )
-                                            : const SizedBox(
-                                                width: double.infinity,
-                                              ),
-                                      ),
-                                      TextFormField(
-                                        key: const Key('auth-email'),
-                                        controller: _email,
-                                        keyboardType:
-                                            TextInputType.emailAddress,
-                                        textDirection: TextDirection.ltr,
-                                        textInputAction: TextInputAction.next,
-                                        autofillHints: const [
-                                          AutofillHints.email,
-                                        ],
-                                        decoration: InputDecoration(
-                                          labelText: context.t(
-                                            'الإيميل',
-                                            'Email',
-                                          ),
-                                          prefixIcon: const Icon(
-                                            LucideIcons.mail,
-                                          ),
-                                        ),
-                                        validator: (v) =>
-                                            RegExp(
-                                              r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                                            ).hasMatch((v ?? '').trim())
-                                            ? null
-                                            : context.t(
-                                                'الإيميل مش مظبوط',
-                                                'This email is not valid',
-                                              ),
-                                      ),
-                                      const SizedBox(height: 12),
-                                      TextFormField(
-                                        key: const Key('auth-password'),
-                                        controller: _password,
-                                        obscureText: _hidePassword,
-                                        textDirection: TextDirection.ltr,
-                                        autofillHints: [
-                                          _register
-                                              ? AutofillHints.newPassword
-                                              : AutofillHints.password,
-                                        ],
-                                        onFieldSubmitted: (_) => _submit(),
-                                        decoration: InputDecoration(
-                                          labelText: context.t(
-                                            'الباسورد',
-                                            'Password',
-                                          ),
-                                          helperText: _register
-                                              ? context.t(
-                                                  '8 حروف أو أكتر',
-                                                  '8 characters or more',
-                                                )
-                                              : null,
-                                          prefixIcon: const Icon(
-                                            LucideIcons.lock,
-                                          ),
-                                          suffixIcon: IconButton(
-                                            tooltip: _hidePassword
-                                                ? context.t('إظهار', 'Show')
-                                                : context.t('إخفاء', 'Hide'),
-                                            onPressed: () => setState(
-                                              () => _hidePassword =
-                                                  !_hidePassword,
-                                            ),
-                                            icon: Icon(
-                                              _hidePassword
-                                                  ? LucideIcons.eye
-                                                  : LucideIcons.eyeOff,
-                                            ),
-                                          ),
-                                        ),
-                                        validator: (v) =>
-                                            (v ?? '').length < 8 && _register
-                                            ? context.t(
-                                                'الباسورد لازم يكون 8 حروف أو أكتر',
-                                                'Password needs at least 8 characters',
-                                              )
-                                            : (v ?? '').isEmpty
-                                            ? context.t(
-                                                'اكتب الباسورد',
-                                                'Enter your password',
-                                              )
-                                            : null,
-                                      ),
-                                      if (state.error != null) ...[
-                                        const SizedBox(height: 14),
-                                        _ErrorLine(state.error!),
-                                      ],
-                                      const SizedBox(height: 18),
-                                      _GoldButton(
-                                        key: const Key('auth-submit'),
-                                        busy: state.busy,
-                                        label: _register
-                                            ? context.t(
-                                                'اعمل حسابك',
-                                                'Create account',
-                                              )
-                                            : context.t('ادخل', 'Sign in'),
-                                        onPressed: _submit,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 18),
-                            Text(
-                              context.t(
-                                'محفظتك بتتحفظ على حسابك، فتبان لك من أي جهاز.',
-                                'Your portfolio is saved to your account, so it shows on any device.',
-                              ),
-                              textAlign: TextAlign.center,
-                              style: text.bodySmall?.copyWith(
-                                color: const Color(0xFF8E99AD),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                const SizedBox(height: 18),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 250),
+                  child: _register
+                      ? _SignUpExtras(
+                          gender: _gender,
+                          photo: _photo,
+                          name: _name,
+                          onGender: (g) => setState(() => _gender = g),
+                          onPhoto: _pickPhoto,
+                        )
+                      : const SizedBox(width: double.infinity),
                 ),
+                _EmailField(controller: _email),
+                const SizedBox(height: 12),
+                _PasswordField(
+                  controller: _password,
+                  hidden: _hidePassword,
+                  register: _register,
+                  onToggleHidden: () =>
+                      setState(() => _hidePassword = !_hidePassword),
+                  onSubmitted: _submit,
+                ),
+                _SubmitArea(register: _register, onSubmit: _submit),
               ],
             ),
-          );
-        },
+          ),
+        ),
       ),
+    );
+  }
+}
+
+/// The dark page around the form: the glowing backdrop, the language button,
+/// the name of the app on top and a note under the form.
+class _AuthLayout extends StatelessWidget {
+  const _AuthLayout({super.key, required this.card});
+
+  final Widget card;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      backgroundColor: const Color(0xFF07090F),
+      body: Stack(
+        children: [
+          const Positioned.fill(child: _Backdrop()),
+          const SafeArea(
+            child: Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: Padding(
+                padding: EdgeInsets.all(12),
+                child: _LanguageButton(),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(22),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(
+                    children: [
+                      const _AuthTitle(),
+                      const SizedBox(height: 26),
+                      LiquidGlass(
+                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                        child: card,
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        context.t(
+                          'محفظتك بتتحفظ على حسابك، فتبان لك من أي جهاز.',
+                          'Your portfolio is saved to your account, so it shows on any device.',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: text.bodySmall?.copyWith(
+                          color: const Color(0xFF8E99AD),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The logo, the app's name and what it does.
+class _AuthTitle extends StatelessWidget {
+  const _AuthTitle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      children: [
+        const DahabyLogo(size: 76),
+        const SizedBox(height: 14),
+        Text(
+          context.t('دهبي', 'Dahaby'),
+          style: text.displaySmall?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+          ),
+        ),
+        Text(
+          context.t(
+            'بورصة الدهب والعملات في جيبك',
+            'The gold & currency market in your pocket',
+          ),
+          style: text.bodyLarge?.copyWith(color: const Color(0xFFB9C2D3)),
+        ),
+      ],
+    );
+  }
+}
+
+/// Sign-up only: the picture, man or woman, and the name.
+class _SignUpExtras extends StatelessWidget {
+  const _SignUpExtras({
+    super.key,
+    required this.gender,
+    required this.photo,
+    required this.name,
+    required this.onGender,
+    required this.onPhoto,
+  });
+
+  final String? gender;
+  final Uint8List? photo;
+  final TextEditingController name;
+  final ValueChanged<String> onGender;
+  final VoidCallback onPhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        children: [
+          _ProfileStart(
+            gender: gender,
+            photo: photo,
+            onGender: onGender,
+            onPhoto: onPhoto,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            key: const Key('auth-name'),
+            controller: name,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.name],
+            decoration: InputDecoration(
+              labelText: context.t('اسمك', 'Your name'),
+              prefixIcon: const Icon(LucideIcons.user),
+            ),
+            validator: (v) => (v ?? '').trim().isEmpty
+                ? context.t('اكتب اسمك', 'Enter your name')
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmailField extends StatelessWidget {
+  const _EmailField({super.key, required this.controller});
+
+  final TextEditingController controller;
+
+  static final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      key: const Key('auth-email'),
+      controller: controller,
+      keyboardType: TextInputType.emailAddress,
+      textDirection: TextDirection.ltr,
+      textInputAction: TextInputAction.next,
+      autofillHints: const [AutofillHints.email],
+      decoration: InputDecoration(
+        labelText: context.t('الإيميل', 'Email'),
+        prefixIcon: const Icon(LucideIcons.mail),
+      ),
+      validator: (v) => _emailPattern.hasMatch((v ?? '').trim())
+          ? null
+          : context.t('الإيميل مش مظبوط', 'This email is not valid'),
+    );
+  }
+}
+
+class _PasswordField extends StatelessWidget {
+  const _PasswordField({
+    super.key,
+    required this.controller,
+    required this.hidden,
+    required this.register,
+    required this.onToggleHidden,
+    required this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final bool hidden;
+  final bool register;
+  final VoidCallback onToggleHidden;
+  final VoidCallback onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      key: const Key('auth-password'),
+      controller: controller,
+      obscureText: hidden,
+      textDirection: TextDirection.ltr,
+      autofillHints: [
+        register ? AutofillHints.newPassword : AutofillHints.password,
+      ],
+      onFieldSubmitted: (_) => onSubmitted(),
+      decoration: InputDecoration(
+        labelText: context.t('الباسورد', 'Password'),
+        helperText: register
+            ? context.t('8 حروف أو أكتر', '8 characters or more')
+            : null,
+        prefixIcon: const Icon(LucideIcons.lock),
+        suffixIcon: IconButton(
+          tooltip: hidden
+              ? context.t('إظهار', 'Show')
+              : context.t('إخفاء', 'Hide'),
+          onPressed: onToggleHidden,
+          icon: Icon(hidden ? LucideIcons.eye : LucideIcons.eyeOff),
+        ),
+      ),
+      validator: (v) => (v ?? '').length < 8 && register
+          ? context.t(
+              'الباسورد لازم يكون 8 حروف أو أكتر',
+              'Password needs at least 8 characters',
+            )
+          : (v ?? '').isEmpty
+          ? context.t('اكتب الباسورد', 'Enter your password')
+          : null,
+    );
+  }
+}
+
+/// The server's error, if any, and the gold button. Rebuilds with the sign-in
+/// state.
+class _SubmitArea extends StatelessWidget {
+  const _SubmitArea({
+    super.key,
+    required this.register,
+    required this.onSubmit,
+  });
+
+  final bool register;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AuthCubit>().state;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (state.error != null) ...[
+          const SizedBox(height: 14),
+          _ErrorLine(state.error!),
+        ],
+        const SizedBox(height: 18),
+        _GoldButton(
+          key: const Key('auth-submit'),
+          busy: state.busy,
+          label: register
+              ? context.t('اعمل حسابك', 'Create account')
+              : context.t('ادخل', 'Sign in'),
+          onPressed: onSubmit,
+        ),
+      ],
     );
   }
 }
@@ -569,117 +613,165 @@ class _ProfileStart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bytes = photo;
     return Row(
       children: [
-        GestureDetector(
-          key: const Key('auth-photo'),
-          onTap: onPhoto,
-          child: SizedBox.square(
-            dimension: 68,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  width: 68,
-                  height: 68,
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.08),
-                    border: Border.all(
-                      color: Brand.gold.withValues(alpha: 0.8),
-                      width: 2,
-                    ),
-                  ),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
-                    child: bytes != null
-                        ? ClipOval(
-                            key: const ValueKey('photo'),
-                            child: Image.memory(
-                              bytes,
-                              width: 64,
-                              height: 64,
-                              fit: BoxFit.cover,
-                            ),
-                          )
-                        : gender != null
-                        ? CartoonAvatar(
-                            key: ValueKey(gender),
-                            index: defaultCartoon('', gender),
-                            size: 64,
-                          )
-                        : const Icon(LucideIcons.camera, color: Brand.gold),
-                  ),
-                ),
-                if (bytes != null || gender != null)
-                  PositionedDirectional(
-                    end: -2,
-                    bottom: -2,
-                    child: Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Brand.gold,
-                        border: Border.all(color: Colors.black, width: 2),
-                      ),
-                      child: const Icon(
-                        LucideIcons.camera,
-                        size: 12,
-                        color: Colors.black,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
+        _PhotoButton(gender: gender, photo: photo, onTap: onPhoto),
         const SizedBox(width: 12),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                bytes != null
-                    ? context.t('صورة حلوة!', 'Nice photo!')
-                    : gender != null
-                    ? context.t(
-                        'دي صورتك، أو دوس عليها وحط صورتك',
-                        'This is your picture, or tap to add your photo',
-                      )
-                    : context.t(
-                        'انت راجل ولا ست؟ وحط صورتك لو حابب',
-                        'Man or woman? Add a photo if you like',
-                      ),
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  for (final (value, ar, en) in const [
-                    ('m', 'راجل', 'Man'),
-                    ('f', 'ست', 'Woman'),
-                  ]) ...[
-                    ChoiceChip(
-                      key: Key('auth-gender-$value'),
-                      label: Text(context.t(ar, en)),
-                      selected: gender == value,
-                      showCheckmark: false,
-                      selectedColor: Brand.gold,
-                      labelStyle: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: gender == value ? Colors.black : Colors.white,
-                      ),
-                      onSelected: (_) => onGender(value),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                ],
-              ),
-            ],
+          child: _GenderChoice(
+            gender: gender,
+            photo: photo,
+            onGender: onGender,
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The round picture: the photo, the 3D face, or a camera to add one.
+class _PhotoButton extends StatelessWidget {
+  const _PhotoButton({
+    super.key,
+    required this.gender,
+    required this.photo,
+    required this.onTap,
+  });
+
+  final String? gender;
+  final Uint8List? photo;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = photo;
+    return GestureDetector(
+      key: const Key('auth-photo'),
+      onTap: onTap,
+      child: SizedBox.square(
+        dimension: 68,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.08),
+                border: Border.all(
+                  color: Brand.gold.withValues(alpha: 0.8),
+                  width: 2,
+                ),
+              ),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                child: bytes != null
+                    ? ClipOval(
+                        key: const ValueKey('photo'),
+                        child: Image.memory(
+                          bytes,
+                          width: 64,
+                          height: 64,
+                          fit: BoxFit.cover,
+                        ),
+                      )
+                    : gender != null
+                    ? CartoonAvatar(
+                        key: ValueKey(gender),
+                        index: defaultCartoon('', gender),
+                        size: 64,
+                      )
+                    : const Icon(LucideIcons.camera, color: Brand.gold),
+              ),
+            ),
+            if (bytes != null || gender != null)
+              const PositionedDirectional(
+                end: -2,
+                bottom: -2,
+                child: _CameraBadge(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The small gold camera on the picture's corner.
+class _CameraBadge extends StatelessWidget {
+  const _CameraBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Brand.gold,
+        border: Border.all(color: Colors.black, width: 2),
+      ),
+      child: const Icon(LucideIcons.camera, size: 12, color: Colors.black),
+    );
+  }
+}
+
+/// A hint line and the man / woman chips.
+class _GenderChoice extends StatelessWidget {
+  const _GenderChoice({
+    super.key,
+    required this.gender,
+    required this.photo,
+    required this.onGender,
+  });
+
+  final String? gender;
+  final Uint8List? photo;
+  final ValueChanged<String> onGender;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          photo != null
+              ? context.t('صورة حلوة!', 'Nice photo!')
+              : gender != null
+              ? context.t(
+                  'دي صورتك، أو دوس عليها وحط صورتك',
+                  'This is your picture, or tap to add your photo',
+                )
+              : context.t(
+                  'انت راجل ولا ست؟ وحط صورتك لو حابب',
+                  'Man or woman? Add a photo if you like',
+                ),
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            for (final (value, ar, en) in const [
+              ('m', 'راجل', 'Man'),
+              ('f', 'ست', 'Woman'),
+            ]) ...[
+              ChoiceChip(
+                key: Key('auth-gender-$value'),
+                label: Text(context.t(ar, en)),
+                selected: gender == value,
+                showCheckmark: false,
+                selectedColor: Brand.gold,
+                labelStyle: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: gender == value ? Colors.black : Colors.white,
+                ),
+                onSelected: (_) => onGender(value),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ],
         ),
       ],
     );
