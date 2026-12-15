@@ -39,8 +39,7 @@ GoRouter buildRouter(AuthCubit auth) {
     observers: [PopupObserver()],
     // Runs the guard again every time the sign-in state changes.
     refreshListenable: _StreamListenable(auth.stream),
-    redirect: (context, state) =>
-        guard(auth.state.status, state.matchedLocation),
+    redirect: (context, state) => guard(auth.state.status, state.uri),
     routes: [
       GoRoute(
         path: AppRoutes.splash,
@@ -65,17 +64,26 @@ GoRouter buildRouter(AuthCubit auth) {
 }
 
 /// Where a person may go, given whether they are signed in. Returns null to
-/// let them through.
-String? guard(AuthStatus status, String location) {
-  final onAuthPage =
-      location == AppRoutes.login || location == AppRoutes.splash;
-  return switch (status) {
-    AuthStatus.checking =>
-      location == AppRoutes.splash ? null : AppRoutes.splash,
-    AuthStatus.signedOut =>
-      location == AppRoutes.login ? null : AppRoutes.login,
-    AuthStatus.signedIn => onAuthPage ? AppRoutes.home : null,
-  };
+/// let them through. A link opened before the saved sign-in is checked
+/// (`/asset/gold21`) waits on the splash and opens once the check is done.
+String? guard(AuthStatus status, Uri uri) {
+  final location = uri.path;
+  final from = uri.queryParameters['from'];
+  switch (status) {
+    case AuthStatus.checking:
+      if (location == AppRoutes.splash) return null;
+      if (location == AppRoutes.home) return AppRoutes.splash;
+      return Uri(
+        path: AppRoutes.splash,
+        queryParameters: {'from': '$uri'},
+      ).toString();
+    case AuthStatus.signedOut:
+      return location == AppRoutes.login ? null : AppRoutes.login;
+    case AuthStatus.signedIn:
+      if (location == AppRoutes.splash) return from ?? AppRoutes.home;
+      if (location == AppRoutes.login) return AppRoutes.home;
+      return null;
+  }
 }
 
 /// `/asset/:id`: reads the asset id from the address and opens its page with
