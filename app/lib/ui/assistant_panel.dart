@@ -228,6 +228,22 @@ class _AssistantBubbleState extends State<AssistantBubble>
     super.dispose();
   }
 
+  void _open(String? ask) {
+    setState(() => _hint = false);
+    AssistantLauncher.open(context, ask: ask);
+  }
+
+  /// Drops the bubble on the nearer side, at the height it was let go.
+  void _settle(Size size, double safeBottom) {
+    setState(() {
+      final at = _drag!;
+      _left = at.dx + _size / 2 < size.width / 2;
+      final fromBottom = size.height - safeBottom - at.dy - _size;
+      _bottom = fromBottom.clamp(80, size.height - 200);
+      _drag = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -263,40 +279,21 @@ class _AssistantBubbleState extends State<AssistantBubble>
               scale: hidden ? 0 : 1,
               duration: const Duration(milliseconds: 200),
               child: GestureDetector(
-                onTap: () {
-                  final ask = hint ? mover.$2 : null;
-                  setState(() => _hint = false);
-                  AssistantLauncher.open(context, ask: ask);
-                },
+                onTap: () => _open(hint ? mover.$2 : null),
                 onPanStart: (d) => setState(() => _drag = Offset(left, top)),
                 onPanUpdate: (d) => setState(() => _drag = _drag! + d.delta),
-                onPanEnd: (_) => setState(() {
-                  final at = _drag!;
-                  _left = at.dx + _size / 2 < size.width / 2;
-                  final fromBottom = size.height - safeBottom - at.dy - _size;
-                  _bottom = fromBottom.clamp(80, size.height - 200);
-                  _drag = null;
-                }),
+                onPanEnd: (_) => _settle(size, safeBottom),
                 child: Semantics(
                   key: const Key('assistant-bubble'),
                   button: true,
                   label: context.t('اسأل ليلى', 'Ask Layla'),
-                  child: Row(
-                    textDirection: _left
-                        ? TextDirection.ltr
-                        : TextDirection.rtl,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _BubbleFace(pulse: _pulse, size: _size),
-                      if (hint) ...[
-                        const SizedBox(width: 8),
-                        _HintBalloon(
-                          width: hintWidth,
-                          text: mover.$1,
-                          onClose: () => setState(() => _hint = false),
-                        ),
-                      ],
-                    ],
+                  child: _BubbleRow(
+                    onLeft: _left,
+                    pulse: _pulse,
+                    size: _size,
+                    hint: hint ? mover.$1 : null,
+                    hintWidth: hintWidth,
+                    onCloseHint: () => setState(() => _hint = false),
                   ),
                 ),
               ),
@@ -304,6 +301,44 @@ class _AssistantBubbleState extends State<AssistantBubble>
           ),
         );
       },
+    );
+  }
+}
+
+/// The bubble's face, with the hint balloon beside it when there is one.
+class _BubbleRow extends StatelessWidget {
+  const _BubbleRow({
+    super.key,
+    required this.onLeft,
+    required this.pulse,
+    required this.size,
+    required this.hint,
+    required this.hintWidth,
+    required this.onCloseHint,
+  });
+
+  final bool onLeft;
+  final Animation<double> pulse;
+  final double size;
+
+  /// The hint text, or null when no hint shows.
+  final String? hint;
+  final double hintWidth;
+  final VoidCallback onCloseHint;
+
+  @override
+  Widget build(BuildContext context) {
+    final hint = this.hint;
+    return Row(
+      textDirection: onLeft ? TextDirection.ltr : TextDirection.rtl,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _BubbleFace(pulse: pulse, size: size),
+        if (hint != null) ...[
+          const SizedBox(width: 8),
+          _HintBalloon(width: hintWidth, text: hint, onClose: onCloseHint),
+        ],
+      ],
     );
   }
 }
@@ -427,28 +462,34 @@ class _BubbleFace extends StatelessWidget {
               ),
             ),
           ),
-          PositionedDirectional(
-            top: -2,
-            end: -2,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-              decoration: BoxDecoration(
-                color: MarketColors.of(context).panel,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.white, width: 1.5),
-              ),
-              child: const Text(
-                'AI',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w800,
-                  height: 1.3,
-                ),
-              ),
-            ),
-          ),
+          const PositionedDirectional(top: -2, end: -2, child: _AiBadge()),
         ],
+      ),
+    );
+  }
+}
+
+/// The small "AI" tag on the bubble's corner.
+class _AiBadge extends StatelessWidget {
+  const _AiBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: MarketColors.of(context).panel,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white, width: 1.5),
+      ),
+      child: const Text(
+        'AI',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 9.5,
+          fontWeight: FontWeight.w800,
+          height: 1.3,
+        ),
       ),
     );
   }
@@ -499,7 +540,6 @@ class _AssistantPanelState extends State<AssistantPanel> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: BlocConsumer<AssistantCubit, AssistantState>(
@@ -517,27 +557,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
               Expanded(
                 child: state.entries.isEmpty
                     ? _Welcome(scroll: _scroll, onPick: _send)
-                    : ListView.builder(
-                        controller: _scroll,
-                        padding: const EdgeInsets.all(16),
-                        itemCount: state.entries.length + 1,
-                        itemBuilder: (context, i) {
-                          if (i < state.entries.length) {
-                            return _Bubble(index: i, entry: state.entries[i]);
-                          }
-                          if (state.sending) return const _Typing();
-                          final last = state.entries.last;
-                          if (last.fromUser) return const SizedBox.shrink();
-                          return _FollowUps(
-                            options: followUps(
-                              context,
-                              last.steps,
-                              last.suggestions,
-                            ),
-                            onPick: _send,
-                          );
-                        },
-                      ),
+                    : _Messages(state: state, scroll: _scroll, onPick: _send),
               ),
               if (state.error != null)
                 Padding(
@@ -550,65 +570,132 @@ class _AssistantPanelState extends State<AssistantPanel> {
                     style: TextStyle(color: scheme.error),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _input,
-                        minLines: 1,
-                        maxLines: 4,
-                        maxLength: 2000,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _send(),
-                        decoration: InputDecoration(
-                          hintText: context.t(
-                            'اسأل عن الأسعار أو قول عندك ايه...',
-                            'Ask about prices or tell me what you own...',
-                          ),
-                          counterText: '',
-                          isDense: true,
-                          filled: true,
-                          fillColor: scheme.surfaceContainerHigh,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 14,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filled(
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                      ),
-                      onPressed: state.sending ? null : _send,
-                      icon: const Icon(LucideIcons.sendHorizontalDir),
-                    ),
-                  ],
-                ),
+              _Composer(
+                controller: _input,
+                sending: state.sending,
+                onSend: _send,
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                child: Text(
-                  context.t(
-                    'ليلى بتشرح الأرقام وبس، مش نصيحة بيع أو شرا.',
-                    'Layla explains numbers only; it is not advice to buy or sell.',
-                  ),
-                  style: text.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
+              const _Disclaimer(),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// The chat so far, then a typing line or follow-up chips at the end.
+class _Messages extends StatelessWidget {
+  const _Messages({
+    super.key,
+    required this.state,
+    required this.scroll,
+    required this.onPick,
+  });
+
+  final AssistantState state;
+  final ScrollController scroll;
+  final void Function(String) onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      controller: scroll,
+      padding: const EdgeInsets.all(16),
+      itemCount: state.entries.length + 1,
+      itemBuilder: (context, i) {
+        if (i < state.entries.length) {
+          return _Bubble(index: i, entry: state.entries[i]);
+        }
+        if (state.sending) return const _Typing();
+        final last = state.entries.last;
+        if (last.fromUser) return const SizedBox.shrink();
+        return _FollowUps(
+          options: followUps(context, last.steps, last.suggestions),
+          onPick: onPick,
+        );
+      },
+    );
+  }
+}
+
+/// The text field and the send button.
+class _Composer extends StatelessWidget {
+  const _Composer({
+    super.key,
+    required this.controller,
+    required this.sending,
+    required this.onSend,
+  });
+
+  final TextEditingController controller;
+  final bool sending;
+  final void Function([String?]) onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              minLines: 1,
+              maxLines: 4,
+              maxLength: 2000,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => onSend(),
+              decoration: InputDecoration(
+                hintText: context.t(
+                  'اسأل عن الأسعار أو قول عندك ايه...',
+                  'Ask about prices or tell me what you own...',
+                ),
+                counterText: '',
+                isDense: true,
+                filled: true,
+                fillColor: scheme.surfaceContainerHigh,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 14,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: sending ? null : onSend,
+            icon: const Icon(LucideIcons.sendHorizontalDir),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The line under the chat that says this is not advice.
+class _Disclaimer extends StatelessWidget {
+  const _Disclaimer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Text(
+        context.t(
+          'ليلى بتشرح الأرقام وبس، مش نصيحة بيع أو شرا.',
+          'Layla explains numbers only; it is not advice to buy or sell.',
+        ),
+        style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+        textAlign: TextAlign.center,
       ),
     );
   }
