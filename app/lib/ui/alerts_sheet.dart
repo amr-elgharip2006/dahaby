@@ -122,7 +122,6 @@ class _AlertsSheetState extends State<_AlertsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final now = _now;
     final supported = context.read<PushRepository>().supported;
     return Padding(
@@ -136,82 +135,33 @@ class _AlertsSheetState extends State<_AlertsSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.notifications_active_outlined,
-                  color: Brand.gold,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    context.t(
-                      'نبهني على ${context.assetName(widget.assetId)}',
-                      'Alert me on ${context.assetName(widget.assetId)}',
-                    ),
-                    style: theme.textTheme.titleLarge,
-                  ),
-                ),
-              ],
-            ),
+            _SheetTitle(assetId: widget.assetId),
             if (now != null) ...[
               const SizedBox(height: 6),
-              Text(
+              _Hint(
                 context.t(
                   'السعر دلوقتي ${price(now)} ${context.pound}',
                   'Now ${price(now)} ${context.pound}',
-                ),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.hintColor,
                 ),
               ),
             ],
             if (!supported) ...[
               const SizedBox(height: 10),
-              Text(
+              _Hint(
                 context.t(
                   'التنبيهات بتوصل على الموبايل بس، مش على المتصفح.',
                   'Alerts arrive on the phone app, not in the browser.',
                 ),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.hintColor,
-                ),
+                small: true,
               ),
             ],
             const SizedBox(height: 16),
-            SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(
-                  value: true,
-                  icon: const Icon(Icons.trending_up),
-                  label: Text(context.t('يطلع فوق', 'Goes above')),
-                ),
-                ButtonSegment(
-                  value: false,
-                  icon: const Icon(Icons.trending_down),
-                  label: Text(context.t('ينزل تحت', 'Goes below')),
-                ),
-              ],
-              selected: {_above},
-              onSelectionChanged: (s) => setState(() => _above = s.first),
+            _DirectionToggle(
+              above: _above,
+              onChanged: (v) => setState(() => _above = v),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _price,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
-              textDirection: TextDirection.ltr,
-              decoration: InputDecoration(
-                labelText: context.t('السعر', 'Price'),
-                suffixText: context.pound,
-                errorText: _error,
-              ),
-              onSubmitted: (_) => _add(),
-            ),
+            _PriceField(controller: _price, error: _error, onSubmitted: _add),
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _busy ? null : _add,
@@ -219,50 +169,187 @@ class _AlertsSheetState extends State<_AlertsSheet> {
               label: Text(context.t('ضيف التنبيه', 'Add alert')),
             ),
             const SizedBox(height: 20),
-            if (_alerts == null)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(12),
-                  child: CircularProgressIndicator(),
-                ),
-              )
-            else if (_alerts!.isEmpty)
-              Text(
-                context.t(
-                  'مفيش تنبيهات على السعر ده لسه.',
-                  'No alerts on this price yet.',
-                ),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.hintColor,
-                ),
-              )
-            else
-              ..._alerts!.map(
-                (a) => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    a.above ? Icons.trending_up : Icons.trending_down,
-                    color: a.firedAt != null ? theme.hintColor : Brand.gold,
-                  ),
-                  title: Text(
-                    '${a.above ? context.t('يطلع فوق', 'Above') : context.t('ينزل تحت', 'Below')} '
-                    '${price(a.price)} ${context.pound}',
-                  ),
-                  subtitle: Text(
-                    a.firedAt != null
-                        ? context.t('اتبعت ✓', 'Sent ✓')
-                        : context.t('مستني السعر', 'Waiting'),
-                  ),
-                  trailing: IconButton(
-                    tooltip: context.t('مسح', 'Delete'),
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => _remove(a),
-                  ),
-                ),
-              ),
+            _AlertList(alerts: _alerts, onDelete: _remove),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The alerts already set, or a spinner while they load.
+class _AlertList extends StatelessWidget {
+  const _AlertList({super.key, required this.alerts, required this.onDelete});
+
+  final List<PriceAlert>? alerts;
+  final ValueChanged<PriceAlert> onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = alerts;
+    if (list == null) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(12),
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+    if (list.isEmpty) {
+      return _Hint(
+        context.t(
+          'مفيش تنبيهات على السعر ده لسه.',
+          'No alerts on this price yet.',
+        ),
+        small: true,
+        center: true,
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final a in list) _AlertTile(alert: a, onDelete: () => onDelete(a)),
+      ],
+    );
+  }
+}
+
+class _SheetTitle extends StatelessWidget {
+  const _SheetTitle({super.key, required this.assetId});
+
+  final String assetId;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Icon(Icons.notifications_active_outlined, color: Brand.gold),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            context.t(
+              'نبهني على ${context.assetName(assetId)}',
+              'Alert me on ${context.assetName(assetId)}',
+            ),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A line of muted text.
+class _Hint extends StatelessWidget {
+  const _Hint(this.text, {super.key, this.small = false, this.center = false});
+
+  final String text;
+  final bool small;
+  final bool center;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = small
+        ? theme.textTheme.bodySmall
+        : theme.textTheme.bodyMedium;
+    return Text(
+      text,
+      textAlign: center ? TextAlign.center : null,
+      style: style?.copyWith(color: theme.hintColor),
+    );
+  }
+}
+
+class _DirectionToggle extends StatelessWidget {
+  const _DirectionToggle({
+    super.key,
+    required this.above,
+    required this.onChanged,
+  });
+
+  final bool above;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<bool>(
+      segments: [
+        ButtonSegment(
+          value: true,
+          icon: const Icon(Icons.trending_up),
+          label: Text(context.t('يطلع فوق', 'Goes above')),
+        ),
+        ButtonSegment(
+          value: false,
+          icon: const Icon(Icons.trending_down),
+          label: Text(context.t('ينزل تحت', 'Goes below')),
+        ),
+      ],
+      selected: {above},
+      onSelectionChanged: (s) => onChanged(s.first),
+    );
+  }
+}
+
+class _PriceField extends StatelessWidget {
+  const _PriceField({
+    super.key,
+    required this.controller,
+    required this.error,
+    required this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final String? error;
+  final VoidCallback onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+      textDirection: TextDirection.ltr,
+      decoration: InputDecoration(
+        labelText: context.t('السعر', 'Price'),
+        suffixText: context.pound,
+        errorText: error,
+      ),
+      onSubmitted: (_) => onSubmitted(),
+    );
+  }
+}
+
+class _AlertTile extends StatelessWidget {
+  const _AlertTile({super.key, required this.alert, required this.onDelete});
+
+  final PriceAlert alert;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final fired = alert.firedAt != null;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        alert.above ? Icons.trending_up : Icons.trending_down,
+        color: fired ? Theme.of(context).hintColor : Brand.gold,
+      ),
+      title: Text(
+        '${alert.above ? context.t('يطلع فوق', 'Above') : context.t('ينزل تحت', 'Below')} '
+        '${price(alert.price)} ${context.pound}',
+      ),
+      subtitle: Text(
+        fired
+            ? context.t('اتبعت ✓', 'Sent ✓')
+            : context.t('مستني السعر', 'Waiting'),
+      ),
+      trailing: IconButton(
+        tooltip: context.t('مسح', 'Delete'),
+        icon: const Icon(Icons.delete_outline),
+        onPressed: onDelete,
       ),
     );
   }
