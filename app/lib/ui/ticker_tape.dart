@@ -93,7 +93,7 @@ class _TickerTapeState extends State<TickerTape>
 }
 
 class _Entry extends StatelessWidget {
-  const _Entry(this.item, this.colors);
+  const _Entry(this.item, this.colors, {super.key});
 
   final TickerItem item;
   final MarketColors colors;
