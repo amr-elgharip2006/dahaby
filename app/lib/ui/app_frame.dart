@@ -57,39 +57,58 @@ class AppFrame extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (side) ...[const _Pitch(), const SizedBox(width: 72)],
-                Container(
-                  width: phone.width,
-                  height: phone.height,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(40),
-                    border: Border.all(
-                      color: dark ? const Color(0xFF2A2E37) : Colors.white,
-                      width: 6,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: dark ? 0.5 : 0.16,
-                        ),
-                        blurRadius: 60,
-                        offset: const Offset(0, 24),
-                      ),
-                    ],
-                  ),
-                  child: MediaQuery(
-                    data: media.copyWith(
-                      size: Size(phone.width - 12, phone.height - 12),
-                      padding: EdgeInsets.zero,
-                      viewPadding: EdgeInsets.zero,
-                    ),
-                    child: child,
-                  ),
-                ),
+                _PhoneShell(size: phone, dark: dark, child: child),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The phone-sized box with a rounded border and a shadow. The app inside
+/// sees the box's size as its screen.
+class _PhoneShell extends StatelessWidget {
+  const _PhoneShell({
+    super.key,
+    required this.size,
+    required this.dark,
+    required this.child,
+  });
+
+  final Size size;
+  final bool dark;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return Container(
+      width: size.width,
+      height: size.height,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(40),
+        border: Border.all(
+          color: dark ? const Color(0xFF2A2E37) : Colors.white,
+          width: 6,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.5 : 0.16),
+            blurRadius: 60,
+            offset: const Offset(0, 24),
+          ),
+        ],
+      ),
+      child: MediaQuery(
+        data: media.copyWith(
+          size: Size(size.width - 12, size.height - 12),
+          padding: EdgeInsets.zero,
+          viewPadding: EdgeInsets.zero,
+        ),
+        child: child,
       ),
     );
   }
@@ -145,71 +164,100 @@ class _Pitch extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          for (final (icon, line) in [
-            (
-              Icons.show_chart_rounded,
-              context.t(
-                'أسعار مباشرة وتاريخ السوق من 2016',
-                'Live prices and market history since 2016',
-              ),
-            ),
-            (
-              Icons.account_balance_wallet_outlined,
-              context.t(
-                'محفظة متزامنة على كل أجهزتك',
-                'A portfolio synced on all your devices',
-              ),
-            ),
-            (
-              Icons.auto_awesome_outlined,
-              context.t(
-                'ليلى بتشرح الأرقام من غير نصايح',
-                'Layla explains numbers, no advice',
-              ),
-            ),
-          ])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                children: [
-                  Icon(icon, color: scheme.primary, size: 22),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(line, style: text.bodyLarge)),
-                ],
-              ),
-            ),
+          const _PitchPoints(),
           const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: scheme.surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: scheme.outlineVariant),
+          const _LaylaCard(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Three short lines, each with an icon, on what the app does.
+class _PitchPoints extends StatelessWidget {
+  const _PitchPoints({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (icon, line) in [
+          (
+            Icons.show_chart_rounded,
+            context.t(
+              'أسعار مباشرة وتاريخ السوق من 2016',
+              'Live prices and market history since 2016',
             ),
+          ),
+          (
+            Icons.account_balance_wallet_outlined,
+            context.t(
+              'محفظة متزامنة على كل أجهزتك',
+              'A portfolio synced on all your devices',
+            ),
+          ),
+          (
+            Icons.auto_awesome_outlined,
+            context.t(
+              'ليلى بتشرح الأرقام من غير نصايح',
+              'Layla explains numbers, no advice',
+            ),
+          ),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
             child: Row(
               children: [
-                const AssistantMascot(size: 52),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.t('ليلى', 'Layla'),
-                        style: text.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Text(
-                        context.t(
-                          'مساعدتك الذكية. اسألها عن أي سعر أو عن محفظتك.',
-                          'Your smart assistant. Ask her about any price or your portfolio.',
-                        ),
-                        style: text.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                Icon(icon, color: scheme.primary, size: 22),
+                const SizedBox(width: 10),
+                Expanded(child: Text(line, style: text.bodyLarge)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Layla's face and a line about her.
+class _LaylaCard extends StatelessWidget {
+  const _LaylaCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          const AssistantMascot(size: 52),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.t('ليلى', 'Layla'),
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  context.t(
+                    'مساعدتك الذكية. اسألها عن أي سعر أو عن محفظتك.',
+                    'Your smart assistant. Ask her about any price or your portfolio.',
+                  ),
+                  style: text.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ],
