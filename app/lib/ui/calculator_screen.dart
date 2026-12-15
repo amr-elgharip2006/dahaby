@@ -97,10 +97,6 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   final _input = TextEditingController(text: '1');
   final _fee = TextEditingController();
 
-  static final _decimal = FilteringTextInputFormatter.allow(
-    RegExp(r'[0-9٠-٩.,٫]'),
-  );
-
   @override
   void dispose() {
     _input.dispose();
@@ -110,8 +106,6 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
     final asset = assetById(_assetId)!;
     final quote = context.select(
       (PricesCubit c) => c.state.snapshot?.quote(_assetId),
@@ -135,128 +129,243 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
         children: [
-          SizedBox(
-            height: 46,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final id in _choices)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: ChoiceChip(
-                      avatar: AssetIcon(id, size: 24),
-                      label: Text(shortName(id, en: context.isEn)),
-                      selected: _assetId == id,
-                      onSelected: (_) => setState(() => _assetId = id),
-                    ),
-                  ),
-              ],
-            ),
+          _AssetChoices(
+            choices: _choices,
+            selected: _assetId,
+            onSelected: (id) => setState(() => _assetId = id),
           ),
           const SizedBox(height: 14),
-          SegmentedButton<CalcMode>(
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment(
-                value: CalcMode.quantity,
-                label: Text(context.t('معايا كمية', 'I have an amount')),
-              ),
-              ButtonSegment(
-                value: CalcMode.money,
-                label: Text(context.t('معايا فلوس', 'I have money')),
-              ),
-            ],
-            selected: {_mode},
-            onSelectionChanged: (s) => setState(() => _mode = s.first),
-          ),
+          _ModeToggle(mode: _mode, onChanged: (m) => setState(() => _mode = m)),
           const SizedBox(height: 14),
-          TextField(
+          _InputField(
             controller: _input,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [_decimal],
-            onChanged: (_) => setState(() {}),
-            style: text.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              fontFeatures: tabular,
-            ),
-            decoration: InputDecoration(
-              labelText: _mode == CalcMode.quantity
-                  ? context.t('الكمية', 'Amount')
-                  : context.t('المبلغ اللي معاك', 'Money you have'),
-              suffixText: _mode == CalcMode.quantity ? unitName : context.pound,
-              errorText: _input.text.isNotEmpty && (input == null || input <= 0)
-                  ? context.t(
-                      'اكتب رقم أكبر من صفر',
-                      'Enter a number above zero',
-                    )
-                  : null,
-            ),
+            mode: _mode,
+            unitName: unitName,
+            invalid: _input.text.isNotEmpty && (input == null || input <= 0),
+            onChanged: () => setState(() {}),
           ),
           if (hasFee) ...[
             const SizedBox(height: 12),
-            TextField(
-              controller: _fee,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [_decimal],
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: context.t(
-                  'المصنعية للجرام (اختياري)',
-                  'Making fee per gram (optional)',
-                ),
-                helperText: context.t(
-                  'بتتضاف على سعر الشراء بس',
-                  'Added to the buy price only',
-                ),
-                suffixText: context.pound,
-              ),
-            ),
+            _FeeField(controller: _fee, onChanged: () => setState(() {})),
           ],
           const SizedBox(height: 18),
-          if (quote == null)
-            Text(
-              context.t(
-                'مفيش سعر للنوع ده دلوقتي.',
-                'No price for this right now.',
-              ),
-            )
-          else if (_mode == CalcMode.quantity)
-            _ResultCard(
-              rows: [
-                (
-                  context.t('لو بعت هتاخد', 'If you sell, you get'),
-                  result.sellTotal,
-                  true,
-                ),
-                (
-                  context.t('لو اشتريت هتدفع', 'If you buy, you pay'),
-                  result.buyTotal,
-                  false,
-                ),
-                (
-                  asset.isCurrency
-                      ? context.t('بالسعر الرسمي', 'At the official rate')
-                      : context.t('بالسعر العالمي', 'At the world price'),
-                  result.refTotal,
-                  false,
-                ),
-              ],
-            )
-          else
-            _UnitsCard(units: result.units, unitName: unitName),
-          const SizedBox(height: 10),
-          Text(
-            context.t(
-              'الحساب بأسعار السوق المصري دلوقتي، وبيتحدث لوحده مع كل تغيير.',
-              'Uses Egyptian market prices right now, and updates by itself.',
-            ),
-            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            textAlign: TextAlign.center,
+          _CalcOutput(
+            hasQuote: quote != null,
+            mode: _mode,
+            result: result,
+            isCurrency: asset.isCurrency,
+            unitName: unitName,
           ),
+          const SizedBox(height: 10),
+          const _LivePricesNote(),
         ],
       ),
+    );
+  }
+}
+
+final _decimal = FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩.,٫]'));
+
+class _AssetChoices extends StatelessWidget {
+  const _AssetChoices({
+    super.key,
+    required this.choices,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<String> choices;
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 46,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final id in choices)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: ChoiceChip(
+                avatar: AssetIcon(id, size: 24),
+                label: Text(shortName(id, en: context.isEn)),
+                selected: selected == id,
+                onSelected: (_) => onSelected(id),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModeToggle extends StatelessWidget {
+  const _ModeToggle({super.key, required this.mode, required this.onChanged});
+
+  final CalcMode mode;
+  final ValueChanged<CalcMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<CalcMode>(
+      showSelectedIcon: false,
+      segments: [
+        ButtonSegment(
+          value: CalcMode.quantity,
+          label: Text(context.t('معايا كمية', 'I have an amount')),
+        ),
+        ButtonSegment(
+          value: CalcMode.money,
+          label: Text(context.t('معايا فلوس', 'I have money')),
+        ),
+      ],
+      selected: {mode},
+      onSelectionChanged: (s) => onChanged(s.first),
+    );
+  }
+}
+
+/// The quantity or the money the user has.
+class _InputField extends StatelessWidget {
+  const _InputField({
+    super.key,
+    required this.controller,
+    required this.mode,
+    required this.unitName,
+    required this.invalid,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final CalcMode mode;
+  final String unitName;
+  final bool invalid;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [_decimal],
+      onChanged: (_) => onChanged(),
+      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+        fontWeight: FontWeight.w800,
+        fontFeatures: tabular,
+      ),
+      decoration: InputDecoration(
+        labelText: mode == CalcMode.quantity
+            ? context.t('الكمية', 'Amount')
+            : context.t('المبلغ اللي معاك', 'Money you have'),
+        suffixText: mode == CalcMode.quantity ? unitName : context.pound,
+        errorText: invalid
+            ? context.t('اكتب رقم أكبر من صفر', 'Enter a number above zero')
+            : null,
+      ),
+    );
+  }
+}
+
+/// The workmanship fee per gram, added to the buy price.
+class _FeeField extends StatelessWidget {
+  const _FeeField({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [_decimal],
+      onChanged: (_) => onChanged(),
+      decoration: InputDecoration(
+        labelText: context.t(
+          'المصنعية للجرام (اختياري)',
+          'Making fee per gram (optional)',
+        ),
+        helperText: context.t(
+          'بتتضاف على سعر الشراء بس',
+          'Added to the buy price only',
+        ),
+        suffixText: context.pound,
+      ),
+    );
+  }
+}
+
+/// The answer: totals for a quantity, or units for an amount of money.
+class _CalcOutput extends StatelessWidget {
+  const _CalcOutput({
+    super.key,
+    required this.hasQuote,
+    required this.mode,
+    required this.result,
+    required this.isCurrency,
+    required this.unitName,
+  });
+
+  final bool hasQuote;
+  final CalcMode mode;
+  final CalcResult result;
+  final bool isCurrency;
+  final String unitName;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!hasQuote) {
+      return Text(
+        context.t('مفيش سعر للنوع ده دلوقتي.', 'No price for this right now.'),
+      );
+    }
+    if (mode == CalcMode.money) {
+      return _UnitsCard(units: result.units, unitName: unitName);
+    }
+    return _ResultCard(
+      rows: [
+        (
+          context.t('لو بعت هتاخد', 'If you sell, you get'),
+          result.sellTotal,
+          true,
+        ),
+        (
+          context.t('لو اشتريت هتدفع', 'If you buy, you pay'),
+          result.buyTotal,
+          false,
+        ),
+        (
+          isCurrency
+              ? context.t('بالسعر الرسمي', 'At the official rate')
+              : context.t('بالسعر العالمي', 'At the world price'),
+          result.refTotal,
+          false,
+        ),
+      ],
+    );
+  }
+}
+
+class _LivePricesNote extends StatelessWidget {
+  const _LivePricesNote({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      context.t(
+        'الحساب بأسعار السوق المصري دلوقتي، وبيتحدث لوحده مع كل تغيير.',
+        'Uses Egyptian market prices right now, and updates by itself.',
+      ),
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      textAlign: TextAlign.center,
     );
   }
 }
