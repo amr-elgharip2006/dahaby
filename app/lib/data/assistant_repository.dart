@@ -7,8 +7,6 @@ import 'portfolio.dart';
 
 enum ProposalType { add, update, remove }
 
-/// A portfolio change the assistant suggested. Nothing changes until the
-/// user confirms it in the app.
 class Proposal extends Equatable {
   const Proposal({
     required this.id,
@@ -21,13 +19,10 @@ class Proposal extends Equatable {
   final String id;
   final ProposalType type;
 
-  /// For [ProposalType.add]: the new holding (its id is made on confirm).
   final Holding? holding;
 
-  /// For update and remove: which holding.
   final String? holdingId;
 
-  /// For update: the fields that change, as sent by the backend.
   final Map<String, dynamic> changes;
 
   static Proposal? fromJson(Object? json) {
@@ -65,8 +60,6 @@ class Proposal extends Equatable {
   List<Object?> get props => [id, type, holding, holdingId, changes];
 }
 
-/// A next step the agent offers: the button shows [label] ("أحسبلك ...؟")
-/// and tapping it sends [prompt] as the user's message.
 class FollowUp extends Equatable {
   const FollowUp(this.label, [String? prompt]) : prompt = prompt ?? label;
   final String label;
@@ -98,14 +91,11 @@ class AgentReply {
   final String text;
   final List<Proposal> proposals;
 
-  /// The tools the agent used, in order (get_prices, convert, ...).
   final List<String> steps;
 
-  /// Next steps the agent offers.
   final List<FollowUp> suggestions;
 }
 
-/// A message in the conversation sent to the backend.
 class ChatTurn {
   const ChatTurn.user(this.text) : fromUser = true;
   const ChatTurn.assistant(this.text) : fromUser = false;
@@ -122,15 +112,12 @@ class ChatTurn {
 class AssistantException implements Exception {
   const AssistantException(this.message);
 
-  /// Arabic text to show the user.
   final String message;
 
   @override
   String toString() => 'AssistantException: $message';
 }
 
-/// Talks to the assistant agent on the Dahaby backend. The Claude key lives
-/// on the server only.
 class AssistantRepository {
   AssistantRepository({Dio? dio})
     : _dio =
@@ -139,7 +126,6 @@ class AssistantRepository {
             BaseOptions(
               baseUrl: backendUrl,
               connectTimeout: const Duration(seconds: 10),
-              // The agent may call several tools before it answers.
               receiveTimeout: const Duration(seconds: 150),
               headers: {if (appKey.isNotEmpty) 'x-app-key': appKey},
             ),
@@ -156,8 +142,6 @@ class AssistantRepository {
     });
   }
 
-  /// A one-off look at the portfolio: break-even points, past ranges and
-  /// what-if scenarios. Never advice or a forecast.
   Future<AgentReply> analysis(List<Holding> holdings) {
     return _post('/ai/analysis', {
       'lang': AppLang.isEnglish ? 'en' : 'ar',
@@ -165,7 +149,6 @@ class AssistantRepository {
     });
   }
 
-  /// The backend takes at most [maxTurns] messages, starting with the user.
   static List<ChatTurn> _window(List<ChatTurn> all) {
     var start = all.length > maxTurns ? all.length - maxTurns : 0;
     while (start < all.length && !all[start].fromUser) {
