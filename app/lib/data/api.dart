@@ -4,14 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config.dart';
 import 'device_name.dart';
 
-/// Keeps the sign-in token on the device.
 abstract class TokenStore {
   String? read();
   Future<void> write(String? token);
 }
 
-/// The token in shared_preferences, so the user stays signed in after the
-/// app is closed.
 class PrefsTokenStore implements TokenStore {
   PrefsTokenStore(this._prefs);
 
@@ -34,8 +31,6 @@ class MemoryTokenStore implements TokenStore {
   Future<void> write(String? t) async => token = t;
 }
 
-/// A client for the Dahaby backend that signs every request with the
-/// user's token.
 Dio apiDio(
   TokenStore tokens, {
   Duration receiveTimeout = const Duration(seconds: 15),
