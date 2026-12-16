@@ -57,66 +57,20 @@ class _MarketScreenState extends State<MarketScreen> {
       );
     }
     final spark = context.watch<SparkCubit>().state;
-    final shown = [
-      for (final a in assets)
-        if ((_filter == null || a.kind == _filter) &&
-            snapshot.quote(a.id) != null)
-          a,
-    ];
     final world = snapshot.world;
 
     return Scaffold(
       appBar: _appBar(context, state.connection),
       body: RefreshIndicator(
-        onRefresh: () async {
-          context.read<PricesCubit>().retryNow();
-          await context.read<SparkCubit>().load();
-        },
+        onRefresh: _refresh,
         child: CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(
-              child: TickerTape(
-                items: [
-                  if (world != null)
-                    TickerItem(
-                      context.t('أونصة الذهب', 'Gold ounce'),
-                      world.goldOunceUsd,
-                      unit: r' $',
-                    ),
-                  for (final id in _tickerIds)
-                    if (snapshot.quote(id) case final q?)
-                      TickerItem(
-                        shortName(id, en: context.isEn),
-                        q.value,
-                        pct: q.changePct,
-                      ),
-                  if (world != null)
-                    TickerItem(
-                      context.t('أونصة الفضة', 'Silver ounce'),
-                      world.silverOunceUsd,
-                      unit: r' $',
-                    ),
-                ],
-              ),
-            ),
+            SliverToBoxAdapter(child: _Ticker(snapshot)),
             if (state.isStale) const SliverToBoxAdapter(child: _StaleBanner()),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               sliver: SliverToBoxAdapter(
-                child: Row(
-                  children: [
-                    for (final id in const ['gold21', 'USD']) ...[
-                      if (id != 'gold21') const SizedBox(width: 12),
-                      Expanded(
-                        child: _HeroCard(
-                          assetId: id,
-                          quote: snapshot.quote(id),
-                          spark: spark[id] ?? const [],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+                child: _HeroCards(snapshot: snapshot, spark: spark),
               ),
             ),
             if (world != null)
@@ -136,27 +90,10 @@ class _MarketScreenState extends State<MarketScreen> {
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverToBoxAdapter(
-                child: Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    children: [
-                      const _BoardHeader(),
-                      for (var i = 0; i < shown.length; i++) ...[
-                        if (i > 0)
-                          Divider(
-                            height: 1,
-                            indent: 16,
-                            endIndent: 16,
-                            color: MarketColors.of(context).line,
-                          ),
-                        _BoardRow(
-                          asset: shown[i],
-                          quote: snapshot.quote(shown[i].id)!,
-                          spark: spark[shown[i].id] ?? const [],
-                        ),
-                      ],
-                    ],
-                  ),
+                child: _Board(
+                  filter: _filter,
+                  snapshot: snapshot,
+                  spark: spark,
                 ),
               ),
             ),
@@ -170,12 +107,124 @@ class _MarketScreenState extends State<MarketScreen> {
     );
   }
 
+  Future<void> _refresh() async {
+    context.read<PricesCubit>().retryNow();
+    await context.read<SparkCubit>().load();
+  }
+
   PreferredSizeWidget _appBar(BuildContext context, Connection connection) =>
       DahabyHeader(
         title: context.t('دهبي', 'Dahaby'),
         subtitle: context.t('بورصة الدهب والعملات', 'Gold & currency market'),
         actions: [_ConnectionChip(connection)],
       );
+}
+
+/// The scrolling tape of prices along the top.
+class _Ticker extends StatelessWidget {
+  const _Ticker(this.snapshot, {super.key});
+
+  final PriceSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final world = snapshot.world;
+    return TickerTape(
+      items: [
+        if (world != null)
+          TickerItem(
+            context.t('أونصة الذهب', 'Gold ounce'),
+            world.goldOunceUsd,
+            unit: r' $',
+          ),
+        for (final id in _tickerIds)
+          if (snapshot.quote(id) case final q?)
+            TickerItem(
+              shortName(id, en: context.isEn),
+              q.value,
+              pct: q.changePct,
+            ),
+        if (world != null)
+          TickerItem(
+            context.t('أونصة الفضة', 'Silver ounce'),
+            world.silverOunceUsd,
+            unit: r' $',
+          ),
+      ],
+    );
+  }
+}
+
+/// Gold 21 and the dollar, side by side.
+class _HeroCards extends StatelessWidget {
+  const _HeroCards({super.key, required this.snapshot, required this.spark});
+
+  final PriceSnapshot snapshot;
+  final Map<String, List<double>> spark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (final id in const ['gold21', 'USD']) ...[
+          if (id != 'gold21') const SizedBox(width: 12),
+          Expanded(
+            child: _HeroCard(
+              assetId: id,
+              quote: snapshot.quote(id),
+              spark: spark[id] ?? const [],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Every asset that passes the filter and has a price, one row each.
+class _Board extends StatelessWidget {
+  const _Board({
+    super.key,
+    required this.filter,
+    required this.snapshot,
+    required this.spark,
+  });
+
+  final AssetKind? filter;
+  final PriceSnapshot snapshot;
+  final Map<String, List<double>> spark;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = [
+      for (final a in assets)
+        if ((filter == null || a.kind == filter) &&
+            snapshot.quote(a.id) != null)
+          a,
+    ];
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          const _BoardHeader(),
+          for (var i = 0; i < shown.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: MarketColors.of(context).line,
+              ),
+            _BoardRow(
+              asset: shown[i],
+              quote: snapshot.quote(shown[i].id)!,
+              spark: spark[shown[i].id] ?? const [],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _ConnectionChip extends StatelessWidget {
@@ -243,20 +292,7 @@ class _HeroCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  AssetIcon(assetId, size: 34),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      shortName(assetId, en: context.isEn),
-                      style: text.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              _HeroTitle(assetId: assetId),
               const SizedBox(height: 10),
               Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -303,23 +339,7 @@ class _WorldStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    Widget cell(String label, double value) => Expanded(
-      child: Column(
-        children: [
-          Text(
-            label,
-            style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-          AnimatedNumber(
-            value: value,
-            format: (v) => '\$${egp(v)}',
-            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
@@ -329,14 +349,18 @@ class _WorldStrip extends StatelessWidget {
       ),
       child: Row(
         children: [
-          cell(
-            context.t('أونصة الذهب عالمياً', 'World gold ounce'),
-            world.goldOunceUsd,
+          Expanded(
+            child: _WorldCell(
+              label: context.t('أونصة الذهب عالمياً', 'World gold ounce'),
+              value: world.goldOunceUsd,
+            ),
           ),
           Container(width: 1, height: 30, color: scheme.outlineVariant),
-          cell(
-            context.t('أونصة الفضة عالمياً', 'World silver ounce'),
-            world.silverOunceUsd,
+          Expanded(
+            child: _WorldCell(
+              label: context.t('أونصة الفضة عالمياً', 'World silver ounce'),
+              value: world.silverOunceUsd,
+            ),
           ),
         ],
       ),
@@ -473,25 +497,90 @@ class _BoardRow extends StatelessWidget {
             ),
             SizedBox(
               width: 104,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  AnimatedNumber(
-                    value: quote.value,
-                    format: format,
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      height: 1.3,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  ChangeBadge(pct: quote.changePct, dense: true),
-                ],
-              ),
+              child: _PriceCell(quote: quote, format: format),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _HeroTitle extends StatelessWidget {
+  const _HeroTitle({super.key, required this.assetId});
+
+  final String assetId;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        AssetIcon(assetId, size: 34),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            shortName(assetId, en: context.isEn),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One world ounce price in USD, with its label.
+class _WorldCell extends StatelessWidget {
+  const _WorldCell({super.key, required this.label, required this.value});
+
+  final String label;
+  final double value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      children: [
+        Text(
+          label,
+          style: text.labelSmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        AnimatedNumber(
+          value: value,
+          format: (v) => '\$${egp(v)}',
+          style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ],
+    );
+  }
+}
+
+/// A board row's price and today's change.
+class _PriceCell extends StatelessWidget {
+  const _PriceCell({super.key, required this.quote, required this.format});
+
+  final Quote quote;
+  final String Function(double?) format;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        AnimatedNumber(
+          value: quote.value,
+          format: format,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+            height: 1.3,
+          ),
+        ),
+        const SizedBox(height: 2),
+        ChangeBadge(pct: quote.changePct, dense: true),
+      ],
     );
   }
 }
