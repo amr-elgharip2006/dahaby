@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../data/auth_repository.dart';
 import '../logic/assistant_cubit.dart';
 import '../logic/auth_cubit.dart';
 import '../logic/settings_cubit.dart';
@@ -26,10 +27,6 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = context.select((AuthCubit c) => c.state.user);
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final mode = context.watch<SettingsCubit>().state;
-    final lang = context.watch<LocaleCubit>().state.languageCode;
 
     return Scaffold(
       appBar: AppBar(
@@ -41,240 +38,31 @@ class SettingsScreen extends StatelessWidget {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
               children: [
-                // Profile.
-                Center(
-                  child: GestureDetector(
-                    key: const Key('change-avatar'),
-                    onTap: () => _pickAvatar(context),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        UserAvatar(user: user, size: 96, ring: true),
-                        PositionedDirectional(
-                          bottom: 2,
-                          end: 2,
-                          child: Container(
-                            padding: const EdgeInsets.all(7),
-                            decoration: BoxDecoration(
-                              color: scheme.onSurface,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: scheme.surface,
-                                width: 2.5,
-                              ),
-                            ),
-                            child: Icon(
-                              LucideIcons.camera,
-                              size: 15,
-                              color: scheme.surface,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        user.name,
-                        style: text.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (user.isAdmin) ...[
-                      const SizedBox(width: 8),
-                      _Tag(context.t('أدمن', 'Admin')),
-                    ],
-                  ],
-                ),
-                Text(
-                  user.email,
-                  textAlign: TextAlign.center,
-                  textDirection: TextDirection.ltr,
-                  style: text.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                _ProfileHeader(
+                  user: user,
+                  onAvatarTap: () => _pickAvatar(context),
                 ),
                 const SizedBox(height: 22),
-
-                _Group(
-                  title: context.t('الحساب', 'Account'),
-                  children: [
-                    _Row(
-                      icon: LucideIcons.userPen,
-                      color: const Color(0xFF3B82F6),
-                      label: context.t('تعديل الاسم', 'Edit name'),
-                      onTap: () => _rename(context, user.name),
-                    ),
-                    _Row(
-                      icon: LucideIcons.smile,
-                      color: const Color(0xFFF59E0B),
-                      label: context.t('الصورة', 'Picture'),
-                      onTap: () => _pickAvatar(context),
-                    ),
-                    _Row(
-                      icon: LucideIcons.keyRound,
-                      color: const Color(0xFF10B981),
-                      label: context.t('تغيير الباسورد', 'Change password'),
-                      onTap: () => _changePassword(context),
-                    ),
-                    _Row(
-                      icon: LucideIcons.cloudCheck,
-                      color: const Color(0xFF8B5CF6),
-                      label: context.t('المحفظة متزامنة', 'Portfolio synced'),
-                      trailing: Text(
-                        context.t('على كل أجهزتك', 'on all devices'),
-                        style: text.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
+                _AccountGroup(
+                  onRename: () => _rename(context, user.name),
+                  onPickAvatar: () => _pickAvatar(context),
+                  onChangePassword: () => _changePassword(context),
                 ),
-
-                _Group(
-                  title: context.t('المظهر', 'Appearance'),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: CupertinoSlidingSegmentedControl<ThemeMode>(
-                        groupValue: mode,
-                        thumbColor: scheme.surfaceContainerLowest,
-                        backgroundColor: scheme.surfaceContainerHigh,
-                        onValueChanged: (m) {
-                          if (m == null) return;
-                          HapticFeedback.selectionClick();
-                          context.read<SettingsCubit>().setMode(m);
-                        },
-                        children: {
-                          ThemeMode.light: _Seg(
-                            LucideIcons.sun,
-                            context.t('فاتح', 'Light'),
-                          ),
-                          ThemeMode.dark: _Seg(
-                            LucideIcons.moon,
-                            context.t('غامق', 'Dark'),
-                          ),
-                          ThemeMode.system: _Seg(
-                            LucideIcons.smartphone,
-                            context.t('تلقائي', 'Auto'),
-                          ),
-                        },
-                      ),
-                    ),
-                  ],
+                const _AppearanceGroup(),
+                const _LanguageGroup(),
+                _AssistantGroup(
+                  onClearChat: () {
+                    context.read<AssistantCubit>().clear();
+                    _toast(
+                      context,
+                      context.t('اتمسحت المحادثة', 'Chat cleared'),
+                    );
+                  },
                 ),
-
-                _Group(
-                  title: context.t('اللغة', 'Language'),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: CupertinoSlidingSegmentedControl<String>(
-                        key: const Key('language'),
-                        groupValue: lang,
-                        thumbColor: scheme.surfaceContainerLowest,
-                        backgroundColor: scheme.surfaceContainerHigh,
-                        onValueChanged: (l) {
-                          if (l == null) return;
-                          HapticFeedback.selectionClick();
-                          context.read<LocaleCubit>().set(l);
-                        },
-                        children: const {
-                          'ar': _Seg(LucideIcons.languages, 'العربية'),
-                          'en': _Seg(LucideIcons.globe, 'English'),
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-
-                _Group(
-                  title: context.t('ليلى (المساعدة)', 'Layla (assistant)'),
-                  children: [
-                    _Row(
-                      icon: LucideIcons.messageSquareX,
-                      color: const Color(0xFFEC4899),
-                      label: context.t('مسح المحادثة', 'Clear the chat'),
-                      onTap: () {
-                        context.read<AssistantCubit>().clear();
-                        _toast(
-                          context,
-                          context.t('اتمسحت المحادثة', 'Chat cleared'),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-
-                _Group(
-                  title: context.t('عن دهبي', 'About Dahaby'),
-                  children: [
-                    _Row(
-                      icon: LucideIcons.database,
-                      color: const Color(0xFF64748B),
-                      label: context.t('مصادر الأسعار', 'Price sources'),
-                      trailing: Text(
-                        'Daleelak · gold-api · ER-API',
-                        style: text.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    _Row(
-                      icon: LucideIcons.info,
-                      color: const Color(0xFF64748B),
-                      label: context.t('الإصدار', 'Version'),
-                      trailing: Text(
-                        '1.0.0',
-                        style: text.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 18),
-                  child: Text(
-                    context.t(
-                      'ليلى بتشرح الأرقام وبس، مش نصيحة بيع أو شرا.',
-                      'Layla explains the numbers. It is not buy or sell advice.',
-                    ),
-                    textAlign: TextAlign.center,
-                    style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-
-                _Group(
-                  children: [
-                    _Row(
-                      key: const Key('logout'),
-                      icon: LucideIcons.logOut,
-                      color: scheme.error,
-                      label: context.t('تسجيل خروج', 'Sign out'),
-                      danger: true,
-                      chevron: false,
-                      onTap: () => _logout(context),
-                    ),
-                  ],
-                ),
-                Center(
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: scheme.onSurfaceVariant,
-                    ),
-                    onPressed: () => _confirmDelete(context),
-                    child: Text(context.t('مسح الحساب', 'Delete account')),
-                  ),
+                const _AboutGroup(),
+                _SignOutSection(
+                  onSignOut: () => _logout(context),
+                  onDeleteAccount: () => _confirmDelete(context),
                 ),
               ],
             ),
@@ -452,12 +240,22 @@ class _AvatarSheetState extends State<_AvatarSheet> {
     await _run(() => auth.setPhoto(bytes));
   }
 
+  void _pickCartoon(int index, {required bool hasPhoto}) {
+    HapticFeedback.selectionClick();
+    final auth = context.read<AuthCubit>();
+    _run(() async {
+      if (hasPhoto) {
+        final e = await auth.removePhoto();
+        if (e != null) return e;
+      }
+      return auth.setAvatar('c$index');
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = context.select((AuthCubit c) => c.state.user);
     if (user == null) return const SizedBox.shrink();
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
     final current = user.photo == null ? cartoonOf(user) : -1;
     return SafeArea(
       child: Padding(
@@ -466,85 +264,24 @@ class _AvatarSheetState extends State<_AvatarSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              context.t('اختار صورتك', 'Pick your picture'),
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              context.t(
-                'صورتك الحقيقية من الجهاز، أو وش 3D شبهك.',
-                'Your real photo from your device, or a 3D face like you.',
-              ),
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
+            const _AvatarSheetTitle(),
             const SizedBox(height: 14),
-            SegmentedButton<String>(
-              key: const Key('gender'),
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: 'm',
-                  label: Text(context.t('راجل', 'Man')),
-                  icon: const Icon(LucideIcons.user),
-                ),
-                ButtonSegment(
-                  value: 'f',
-                  label: Text(context.t('ست', 'Woman')),
-                  icon: const Icon(LucideIcons.userRound),
-                ),
-              ],
-              emptySelectionAllowed: true,
-              selected: {?user.gender},
-              onSelectionChanged: _busy
+            _GenderPicker(
+              gender: user.gender,
+              onChanged: _busy
                   ? null
-                  : (v) {
-                      if (v.isEmpty) return;
+                  : (g) {
                       final auth = context.read<AuthCubit>();
-                      _run(() => auth.setGender(v.first), close: false);
+                      _run(() => auth.setGender(g), close: false);
                     },
             ),
             const SizedBox(height: 14),
-            GridView.count(
-              crossAxisCount: 6,
-              shrinkWrap: true,
-              padding: EdgeInsets.zero,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                for (final i in cartoonsFor(user.gender))
-                  GestureDetector(
-                    key: Key('cartoon-$i'),
-                    onTap: _busy
-                        ? null
-                        : () {
-                            HapticFeedback.selectionClick();
-                            final auth = context.read<AuthCubit>();
-                            _run(() async {
-                              if (user.photo != null) {
-                                final e = await auth.removePhoto();
-                                if (e != null) return e;
-                              }
-                              return auth.setAvatar('c$i');
-                            });
-                          },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: i == current ? Brand.gold : Colors.transparent,
-                          width: 3,
-                        ),
-                      ),
-                      child: FittedBox(
-                        child: CartoonAvatar(index: i, size: 64),
-                      ),
-                    ),
-                  ),
-              ],
+            _CartoonGrid(
+              cartoons: cartoonsFor(user.gender),
+              current: current,
+              onPick: _busy
+                  ? null
+                  : (i) => _pickCartoon(i, hasPhoto: user.photo != null),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -560,20 +297,7 @@ class _AvatarSheetState extends State<_AvatarSheet> {
                     : () => _run(context.read<AuthCubit>().removePhoto),
                 child: Text(context.t('شيل الصورة', 'Remove photo')),
               ),
-            if (_busy)
-              const Padding(
-                padding: EdgeInsets.only(top: 10),
-                child: Center(child: CupertinoActivityIndicator()),
-              ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text(
-                  _error!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: scheme.error),
-                ),
-              ),
+            _SheetStatus(busy: _busy, error: _error),
           ],
         ),
       ),
@@ -852,6 +576,483 @@ class _Tag extends StatelessWidget {
           fontSize: 12,
         ),
       ),
+    );
+  }
+}
+
+/// The picture (tap to change it), the name with an admin tag, and the email.
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({
+    super.key,
+    required this.user,
+    required this.onAvatarTap,
+  });
+
+  final User user;
+  final VoidCallback onAvatarTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: GestureDetector(
+            key: const Key('change-avatar'),
+            onTap: onAvatarTap,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                UserAvatar(user: user, size: 96, ring: true),
+                const PositionedDirectional(
+                  bottom: 2,
+                  end: 2,
+                  child: _CameraBadge(),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: Text(
+                user.name,
+                style: text.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (user.isAdmin) ...[
+              const SizedBox(width: 8),
+              _Tag(context.t('أدمن', 'Admin')),
+            ],
+          ],
+        ),
+        Text(
+          user.email,
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.ltr,
+          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
+/// The small camera on the corner of the profile picture.
+class _CameraBadge extends StatelessWidget {
+  const _CameraBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(7),
+      decoration: BoxDecoration(
+        color: scheme.onSurface,
+        shape: BoxShape.circle,
+        border: Border.all(color: scheme.surface, width: 2.5),
+      ),
+      child: Icon(LucideIcons.camera, size: 15, color: scheme.surface),
+    );
+  }
+}
+
+/// Small grey text at the end of a row.
+class _RowNote extends StatelessWidget {
+  const _RowNote(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+class _AccountGroup extends StatelessWidget {
+  const _AccountGroup({
+    super.key,
+    required this.onRename,
+    required this.onPickAvatar,
+    required this.onChangePassword,
+  });
+
+  final VoidCallback onRename;
+  final VoidCallback onPickAvatar;
+  final VoidCallback onChangePassword;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Group(
+      title: context.t('الحساب', 'Account'),
+      children: [
+        _Row(
+          icon: LucideIcons.userPen,
+          color: const Color(0xFF3B82F6),
+          label: context.t('تعديل الاسم', 'Edit name'),
+          onTap: onRename,
+        ),
+        _Row(
+          icon: LucideIcons.smile,
+          color: const Color(0xFFF59E0B),
+          label: context.t('الصورة', 'Picture'),
+          onTap: onPickAvatar,
+        ),
+        _Row(
+          icon: LucideIcons.keyRound,
+          color: const Color(0xFF10B981),
+          label: context.t('تغيير الباسورد', 'Change password'),
+          onTap: onChangePassword,
+        ),
+        _Row(
+          icon: LucideIcons.cloudCheck,
+          color: const Color(0xFF8B5CF6),
+          label: context.t('المحفظة متزامنة', 'Portfolio synced'),
+          trailing: _RowNote(context.t('على كل أجهزتك', 'on all devices')),
+        ),
+      ],
+    );
+  }
+}
+
+/// Light, dark or follow the phone.
+class _AppearanceGroup extends StatelessWidget {
+  const _AppearanceGroup({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final mode = context.watch<SettingsCubit>().state;
+    return _Group(
+      title: context.t('المظهر', 'Appearance'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: CupertinoSlidingSegmentedControl<ThemeMode>(
+            groupValue: mode,
+            thumbColor: scheme.surfaceContainerLowest,
+            backgroundColor: scheme.surfaceContainerHigh,
+            onValueChanged: (m) {
+              if (m == null) return;
+              HapticFeedback.selectionClick();
+              context.read<SettingsCubit>().setMode(m);
+            },
+            children: {
+              ThemeMode.light: _Seg(
+                LucideIcons.sun,
+                context.t('فاتح', 'Light'),
+              ),
+              ThemeMode.dark: _Seg(LucideIcons.moon, context.t('غامق', 'Dark')),
+              ThemeMode.system: _Seg(
+                LucideIcons.smartphone,
+                context.t('تلقائي', 'Auto'),
+              ),
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// العربية or English.
+class _LanguageGroup extends StatelessWidget {
+  const _LanguageGroup({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final lang = context.watch<LocaleCubit>().state.languageCode;
+    return _Group(
+      title: context.t('اللغة', 'Language'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: CupertinoSlidingSegmentedControl<String>(
+            key: const Key('language'),
+            groupValue: lang,
+            thumbColor: scheme.surfaceContainerLowest,
+            backgroundColor: scheme.surfaceContainerHigh,
+            onValueChanged: (l) {
+              if (l == null) return;
+              HapticFeedback.selectionClick();
+              context.read<LocaleCubit>().set(l);
+            },
+            children: const {
+              'ar': _Seg(LucideIcons.languages, 'العربية'),
+              'en': _Seg(LucideIcons.globe, 'English'),
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AssistantGroup extends StatelessWidget {
+  const _AssistantGroup({super.key, required this.onClearChat});
+
+  final VoidCallback onClearChat;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Group(
+      title: context.t('ليلى (المساعدة)', 'Layla (assistant)'),
+      children: [
+        _Row(
+          icon: LucideIcons.messageSquareX,
+          color: const Color(0xFFEC4899),
+          label: context.t('مسح المحادثة', 'Clear the chat'),
+          onTap: onClearChat,
+        ),
+      ],
+    );
+  }
+}
+
+/// Where the prices come from, the version, and that Layla gives no advice.
+class _AboutGroup extends StatelessWidget {
+  const _AboutGroup({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Group(
+          title: context.t('عن دهبي', 'About Dahaby'),
+          children: [
+            _Row(
+              icon: LucideIcons.database,
+              color: const Color(0xFF64748B),
+              label: context.t('مصادر الأسعار', 'Price sources'),
+              trailing: const _RowNote('Daleelak · gold-api · ER-API'),
+            ),
+            _Row(
+              icon: LucideIcons.info,
+              color: const Color(0xFF64748B),
+              label: context.t('الإصدار', 'Version'),
+              trailing: const _RowNote('1.0.0'),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 18),
+          child: Text(
+            context.t(
+              'ليلى بتشرح الأرقام وبس، مش نصيحة بيع أو شرا.',
+              'Layla explains the numbers. It is not buy or sell advice.',
+            ),
+            textAlign: TextAlign.center,
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Man or woman, which picks the set of 3D faces.
+class _GenderPicker extends StatelessWidget {
+  const _GenderPicker({super.key, required this.gender, this.onChanged});
+
+  final String? gender;
+
+  /// Null while the sheet is busy.
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final onChanged = this.onChanged;
+    return SegmentedButton<String>(
+      key: const Key('gender'),
+      showSelectedIcon: false,
+      segments: [
+        ButtonSegment(
+          value: 'm',
+          label: Text(context.t('راجل', 'Man')),
+          icon: const Icon(LucideIcons.user),
+        ),
+        ButtonSegment(
+          value: 'f',
+          label: Text(context.t('ست', 'Woman')),
+          icon: const Icon(LucideIcons.userRound),
+        ),
+      ],
+      emptySelectionAllowed: true,
+      selected: {?gender},
+      onSelectionChanged: onChanged == null
+          ? null
+          : (v) {
+              if (v.isEmpty) return;
+              onChanged(v.first);
+            },
+    );
+  }
+}
+
+/// The 3D faces to pick from, the chosen one ringed in gold.
+class _CartoonGrid extends StatelessWidget {
+  const _CartoonGrid({
+    super.key,
+    required this.cartoons,
+    required this.current,
+    this.onPick,
+  });
+
+  final Iterable<int> cartoons;
+  final int current;
+
+  /// Null while the sheet is busy.
+  final ValueChanged<int>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final onPick = this.onPick;
+    return GridView.count(
+      crossAxisCount: 6,
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 8,
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        for (final i in cartoons)
+          GestureDetector(
+            key: Key('cartoon-$i'),
+            onTap: onPick == null ? null : () => onPick(i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: i == current ? Brand.gold : Colors.transparent,
+                  width: 3,
+                ),
+              ),
+              child: FittedBox(child: CartoonAvatar(index: i, size: 64)),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Signing out, and under it a quiet button to delete the account.
+class _SignOutSection extends StatelessWidget {
+  const _SignOutSection({
+    super.key,
+    required this.onSignOut,
+    required this.onDeleteAccount,
+  });
+
+  final VoidCallback onSignOut;
+  final VoidCallback onDeleteAccount;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Group(
+          children: [
+            _Row(
+              key: const Key('logout'),
+              icon: LucideIcons.logOut,
+              color: scheme.error,
+              label: context.t('تسجيل خروج', 'Sign out'),
+              danger: true,
+              chevron: false,
+              onTap: onSignOut,
+            ),
+          ],
+        ),
+        Center(
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: scheme.onSurfaceVariant,
+            ),
+            onPressed: onDeleteAccount,
+            child: Text(context.t('مسح الحساب', 'Delete account')),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A spinner while the avatar sheet works, and its error if it failed.
+class _SheetStatus extends StatelessWidget {
+  const _SheetStatus({super.key, required this.busy, this.error});
+
+  final bool busy;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = this.error;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (busy)
+          const Padding(
+            padding: EdgeInsets.only(top: 10),
+            child: Center(child: CupertinoActivityIndicator()),
+          ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              error,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The avatar sheet's title and what it offers.
+class _AvatarSheetTitle extends StatelessWidget {
+  const _AvatarSheetTitle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          context.t('اختار صورتك', 'Pick your picture'),
+          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          context.t(
+            'صورتك الحقيقية من الجهاز، أو وش 3D شبهك.',
+            'Your real photo from your device, or a 3D face like you.',
+          ),
+          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+      ],
     );
   }
 }
