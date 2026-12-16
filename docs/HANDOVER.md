@@ -41,7 +41,7 @@ dahaby/
 │   ├── lib/
 │   │   ├── main.dart    نقطة البداية: بيجهّز كل حاجة ويشغّل التطبيق
 │   │   ├── config.dart  عنوان السيرفر
-│   │   ├── data/        كل اللي بيكلم السيرفر أو التخزين (Dio, WebSocket, SQLite, Hive)
+│   │   ├── data/        كل اللي بيكلم السيرفر أو التخزين (Dio, WebSocket, SQLite, shared_preferences)
 │   │   ├── logic/       الـ Cubits: الـ state بتاع كل جزء
 │   │   └── ui/          الشاشات والـ widgets
 │   └── test/            اختبارات التطبيق
@@ -62,7 +62,7 @@ dahaby/
 | `models/` | `data/price_snapshot.dart`, `portfolio.dart`, ... | الداتا: `fromJson` و `toJson` |
 | `providers/providers.dart` | `logic/*_cubit.dart` | الـ state |
 | `pages/` | `ui/` | الشاشات |
-| `router.dart` | `ui/home_shell.dart` + `Navigator` | التنقل |
+| `router.dart` | `router.dart` (go_router) + `ui/home_shell.dart` | التنقل |
 
 والقاعدة نفسها: **الشاشات عمرها ما بتلمس Dio**. الشاشة بتكلم الـ Cubit، والـ Cubit بيكلم الـ Repository، والـ Repository بيكلم السيرفر.
 
@@ -109,10 +109,10 @@ UI (ui/)  ──context.watch/read──▶  Cubit (logic/)  ──calls──�
 
 **أول ما التطبيق يفتح** (`main.dart`):
 
-1. بيجهّز Hive (تخزين بسيط) ويقرا اسم الجهاز.
+1. بيفتح `SharedPreferences` (التوكن والثيم واللغة) ويقرا اسم الجهاز.
 2. بيفتح SQLite (نسخة من الداتا على الموبايل).
 3. بيعمل الـ Repositories والـ Cubits ويشغّل `DahabyApp`.
-4. `AuthGate` بيقرر: لو فيه حساب داخل → `HomeShell`. لو لأ → `AuthScreen` (دخول أو تسجيل).
+4. بيعمل الراوتر (`buildRouter` في `router.dart`). التطبيق بيبدأ على `/splash`. والـ guard يقرر: لو فيه حساب داخل → `/` (`HomeShell`). لو لأ → `/login` (`AuthScreen`).
 
 **`HomeShell`** هو الشاشة الأساسية: 5 تابات تحت في شريط زجاجي (شكل Liquid Glass بتاع أبل):
 
@@ -126,14 +126,27 @@ UI (ui/)  ──context.watch/read──▶  Cubit (logic/)  ──calls──�
 
 التابات معمولة بـ `IndexedStack`: الخمس شاشات عايشين مع بعض، والتاب اللي ظاهر بس هو اللي بيتغير. يعني لو كتبت حاجة في التحويل ورحت السوق ورجعت، هتلاقيها زي ما هي.
 
-**التنقل لصفحات تانية** بـ `Navigator` العادي (اللي في سكشن 4، قبل go_router):
+**التنقل بـ go_router** (`lib/router.dart`). كل صفحة ليها عنوان:
 
-- دوسة على أي أصل → `Navigator.push(AssetScreen)`: تفاصيل الأصل والرسم بتاعه.
-- دوسة على صورتك فوق → `Navigator.push(SettingsScreen)`: الحساب والثيم واللغة والتنبيهات.
+| العنوان | الصفحة |
+|---|---|
+| `/splash` | بنستنى نتأكد من التوكن المحفوظ |
+| `/login` | الدخول وحساب جديد |
+| `/` | `HomeShell` (الخمس تابات) |
+| `/asset/:id` | صفحة أصل واحد، مثلاً `/asset/gold21` |
+| `/settings` | الإعدادات |
+
+- **تمرير الداتا:** دوسة على أصل في السوق → `context.push('/asset/gold21')`. الـ route بيقرا الـ id بـ `state.pathParameters['id']`، ويعمل `HistoryCubit` للأصل ده ويفتح `AssetScreen(assetId: id)`.
+- **الـ Route guard:** دالة `guard()` اللي بيستخدمها الـ `redirect`:
+  - لسه بنتأكد من التوكن → `/splash`.
+  - مش داخل → `/login`، أياً كانت الصفحة اللي طالبها.
+  - داخل وواقف على `/login` → `/`.
+  - `refreshListenable` بيسمع لـ `AuthCubit`، فالـ guard بيتشغّل تاني لوحده أول ما حد يدخل أو يخرج.
+  - لو فتحت لينك (`/asset/gold21`) والتطبيق لسه بيتأكد من التوكن، بيتحفظ في `?from=` ويتفتح بعد التأكد.
+- **`push` و`go`:** `context.push` بيحط الصفحة فوق اللي قبلها (فيه رجوع). `context.go` بيروح لعنوان ويبني الـ stack من جديد. في تسجيل الخروج بنعمل `context.go('/')`.
 - حاجات بتطلع من تحت (`showModalBottomSheet`): إضافة للمحفظة، اختيار عملة، التنبيهات، وشات ليلى.
-- دوسة على إشعار → `appNavigatorKey` بيفتح صفحة الأصل من أي مكان في التطبيق.
-
-> **لو اتسألت عن go_router:** اخترنا `Navigator` لأن التطبيق مش محتاج روابط (URLs)، كل التنقل من جوه. ده زي `context.push` بالظبط. الفرق إن go_router بيدي كل صفحة عنوان زي `/asset/gold21`، وده مفيد للويب والـ deep links. نقدر نضيفه لو مطلوب.
+- دوسة على إشعار → `router.push('/asset/…')` من `PushOpener` في `main.dart`.
+- `appNavigatorKey` هو `navigatorKey` بتاع الراوتر، عشان شات ليلى يفتح فوق أي صفحة.
 
 **ليلى** زرار عايم بصورتها فوق التابات. بيفتح الشات من أي تاب (`assistant_panel.dart`).
 
@@ -155,7 +168,7 @@ UI (ui/)  ──context.watch/read──▶  Cubit (logic/)  ──calls──�
 
 | الحاجة | فين | ليه |
 |---|---|---|
-| التوكن، الثيم، اللغة | **Hive** | حاجات صغيرة (key/value). زي `shared_preferences` في سكشن 6. |
+| التوكن، الثيم، اللغة | **shared_preferences** (`PrefsTokenStore` في `data/api.dart`، `PrefsSettingsStore` في `logic/settings_cubit.dart`) | حاجات صغيرة (key/value)، زي سكشن 6. بتفضل موجودة بعد ما تقفل التطبيق وتفتحه. |
 | المحفظة، البروفايل، آخر أسعار، أرشيف الأسعار | **SQLite** (`sqflite`) في `data/local_db.dart`، ملف `dahaby.db` | نسخة من داتا السيرفر. التطبيق بيفتح ويشتغل حتى من غير نت، ولما النت يرجع بيزامن. |
 
 `SyncedPortfolioStore` بيحفظ المحفظة على الموبايل الأول، وبعدين يبعتها للسيرفر. لو مفيش نت بتفضل مستنية لحد ما يرجع.
