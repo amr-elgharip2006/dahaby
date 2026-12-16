@@ -7,7 +7,6 @@ import 'package:equatable/equatable.dart';
 import 'api.dart';
 import 'lang.dart';
 
-/// The signed-in person.
 class User extends Equatable {
   const User({
     required this.id,
@@ -24,13 +23,10 @@ class User extends Equatable {
   final String name;
   final bool isAdmin;
 
-  /// The chosen 3D face (c0..c17), or null for the default one.
   final String? avatar;
 
-  /// 'm' or 'f', given at sign-up so the default face fits. Null if unknown.
   final String? gender;
 
-  /// The profile photo, when the user set one.
   final Uint8List? photo;
 
   static User? fromJson(Object? json) {
@@ -62,7 +58,6 @@ class User extends Equatable {
   List<Object?> get props => [id, email, name, isAdmin, avatar, photo, gender];
 }
 
-/// A refused sign-in or sign-up, with the message to show.
 class AuthException implements Exception {
   const AuthException(this.message);
   final String message;
@@ -71,21 +66,17 @@ class AuthException implements Exception {
   String toString() => 'AuthException: $message';
 }
 
-/// The signed-in user's profile saved on the device, so the app opens
-/// signed in without internet.
 abstract class ProfileCache {
   User? read();
   Future<void> write(User? user);
 }
 
-/// Sign-up, sign-in and sign-out against the Dahaby backend.
 class AuthRepository {
   AuthRepository(this._dio, this._tokens, {this.profile});
 
   final Dio _dio;
   final TokenStore _tokens;
 
-  /// The device copy of the profile; null keeps none (the web build).
   final ProfileCache? profile;
 
   Future<User> _keep(User user) async {
@@ -110,8 +101,6 @@ class AuthRepository {
   Future<User> login({required String email, required String password}) =>
       _signIn('/auth/login', {'email': email, 'password': password});
 
-  /// The user for the saved token. Null when the token is no longer valid;
-  /// throws [AuthException] when the server cannot be reached.
   Future<User?> current() async {
     if (!hasToken) return null;
     try {
@@ -125,7 +114,6 @@ class AuthRepository {
         await profile?.write(null);
         return null;
       }
-      // Offline: the profile saved last time, if there is one.
       final saved = e.response == null ? profile?.read() : null;
       if (saved != null) return saved;
       throw AuthException(_messageFor(e));
@@ -135,9 +123,7 @@ class AuthRepository {
   Future<void> logout() async {
     try {
       await _dio.post<void>('/auth/logout');
-    } catch (_) {
-      // Signing out on the device is what matters.
-    }
+    } catch (_) {}
     await _tokens.write(null);
     await profile?.write(null);
   }
@@ -177,7 +163,6 @@ class AuthRepository {
     }
   }
 
-  /// Signs out every other device too.
   Future<void> changePassword(String current, String next) async {
     try {
       await _dio.post<void>(
