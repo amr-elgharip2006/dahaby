@@ -1,9 +1,6 @@
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 
-/// The phone or browser the app runs on, like "Xiaomi Redmi Note 9 Pro,
-/// Android 12". Sent with each request so the admin can see where an account
-/// is signed in. Set once at startup; null until then or if it can't be read.
 String? currentDeviceName;
 
 Future<void> loadDeviceName() async {
@@ -40,9 +37,6 @@ Future<String?> _read() async {
   }
 }
 
-/// "Xiaomi Redmi Note 9 Pro, Android 12": maker and model, then the system,
-/// as one short ASCII header value. The maker is left out when the model
-/// already starts with it ("Xiaomi 13").
 @visibleForTesting
 String? describeDevice(String? maker, String? model, String? system) {
   String clean(String? s) =>
