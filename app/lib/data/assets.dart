@@ -1,5 +1,3 @@
-/// Everything a user can hold: gold, silver and foreign currencies.
-/// Mirrors backend/src/assets.js; the ids must match.
 library;
 
 enum AssetKind { gold, silver, currency }
@@ -12,7 +10,6 @@ class Asset {
   final String nameAr;
   final String nameEn;
 
-  /// What one unit is called: جرام, جنيه, or the currency code.
   final String unitAr;
 
   bool get isCurrency => kind == AssetKind.currency;
