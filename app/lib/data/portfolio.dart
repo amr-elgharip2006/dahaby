@@ -8,8 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'assets.dart';
 import 'price_snapshot.dart';
 
-/// Something the user owns: grams of gold or silver, gold pounds, or an
-/// amount of a foreign currency. Stays on the phone only.
 class Holding extends Equatable {
   const Holding({
     required this.id,
@@ -24,7 +22,6 @@ class Holding extends Equatable {
   final String assetId;
   final double quantity;
 
-  /// Price paid per unit in EGP, if the user knows it.
   final double? buyPriceEgp;
   final DateTime? boughtOn;
   final String? note;
@@ -95,14 +92,11 @@ class Holding extends Equatable {
   ];
 }
 
-/// Where the holdings are saved on the device.
 abstract class PortfolioStore {
   List<Holding> read();
   Future<void> write(List<Holding> holdings);
 }
 
-/// The device copy of each account's portfolio, and whether it has changes
-/// the server has not got yet.
 abstract class HoldingsCache {
   List<Holding> read(String userId);
   Future<void> write(String userId, List<Holding> holdings);
@@ -110,8 +104,6 @@ abstract class HoldingsCache {
   Future<void> setDirty(String userId, bool dirty);
 }
 
-/// [HoldingsCache] in shared_preferences, used by the web build (the phone
-/// keeps it in SQLite).
 class PrefsHoldingsCache implements HoldingsCache {
   PrefsHoldingsCache(this._prefs);
 
@@ -135,11 +127,6 @@ class PrefsHoldingsCache implements HoldingsCache {
       : _prefs.remove('portfolio.dirty:$userId');
 }
 
-/// The signed-in user's portfolio: kept on the server so it follows the
-/// account to any device, with a copy on the device so it opens offline.
-///
-/// A change made offline is marked and sent with the next sync; until then
-/// the device copy wins over the server.
 class SyncedPortfolioStore implements PortfolioStore {
   SyncedPortfolioStore(this._cache, this._dio);
 
@@ -147,7 +134,6 @@ class SyncedPortfolioStore implements PortfolioStore {
   final Dio _dio;
   String? _userId;
 
-  /// Switches to [userId]'s portfolio, or to none when null.
   void useAccount(String? userId) => _userId = userId;
 
   @override
@@ -165,7 +151,6 @@ class SyncedPortfolioStore implements PortfolioStore {
     await _push(id, holdings);
   }
 
-  /// Brings the device and the server in line and returns the result.
   Future<List<Holding>> sync() async {
     final id = _userId;
     if (id == null) return const [];
@@ -184,7 +169,7 @@ class SyncedPortfolioStore implements PortfolioStore {
       await _cache.write(id, holdings);
       return holdings;
     } catch (_) {
-      return _cache.read(id); // offline: the device copy
+      return _cache.read(id);
     }
   }
 
@@ -197,9 +182,7 @@ class SyncedPortfolioStore implements PortfolioStore {
         },
       );
       await _cache.setDirty(id, false);
-    } catch (_) {
-      // Stays marked; the next change or sync sends it.
-    }
+    } catch (_) {}
   }
 }
 
@@ -217,13 +200,11 @@ List<Holding> decodeHoldings(String? raw) {
 String encodeHoldings(List<Holding> holdings) =>
     jsonEncode([for (final h in holdings) h.toJson()]);
 
-/// One holding valued at today's prices.
 class HoldingValue {
   const HoldingValue(this.holding, this.unitValue);
 
   final Holding holding;
 
-  /// What one unit is worth today, or null when there is no price.
   final double? unitValue;
 
   double? get value => unitValue == null ? null : unitValue! * holding.quantity;
@@ -236,8 +217,6 @@ class HoldingValue {
       : profit! / cost! * 100;
 }
 
-/// The whole portfolio valued at today's prices. Value is what a dealer or
-/// bank would pay today; profit only counts holdings with a purchase price.
 class PortfolioValuation {
   PortfolioValuation(List<Holding> holdings, PriceSnapshot? snapshot)
     : items = [
