@@ -3,14 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../data/assistant_repository.dart';
 import '../data/portfolio.dart';
 
-/// The user's holdings. Every change is saved on the device right away.
 class PortfolioCubit extends Cubit<List<Holding>> {
   PortfolioCubit(this._store) : super(_store.read());
 
   final PortfolioStore _store;
 
-  /// Loads the portfolio of the account that just signed in, or empties it
-  /// on sign-out. Only does something with a [SyncedPortfolioStore].
   Future<void> useAccount(String? userId) async {
     final store = _store;
     if (store is! SyncedPortfolioStore) return;
@@ -31,8 +28,6 @@ class PortfolioCubit extends Cubit<List<Holding>> {
       if (h.id != id) h,
   ]);
 
-  /// Applies a change the assistant proposed and the user confirmed.
-  /// Returns false if it no longer applies (e.g. the holding was deleted).
   Future<bool> apply(Proposal p) async {
     switch (p.type) {
       case ProposalType.add:
