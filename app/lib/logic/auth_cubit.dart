@@ -18,7 +18,6 @@ class AuthState extends Equatable {
   final AuthStatus status;
   final User? user;
 
-  /// True while a sign-in or sign-up is on its way.
   final bool busy;
   final String? error;
 
@@ -26,14 +25,11 @@ class AuthState extends Equatable {
   List<Object?> get props => [status, user, busy, error];
 }
 
-/// Who is using the app. Starts by checking the saved token.
 class AuthCubit extends Cubit<AuthState> {
   AuthCubit(this._repository, {this.onSigningOut}) : super(const AuthState());
 
   final AuthRepository _repository;
 
-  /// Runs before sign-out while the token still works (e.g. to stop this
-  /// phone getting the account's notifications).
   final Future<void> Function()? onSigningOut;
 
   Future<void> start() async {
@@ -56,8 +52,6 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> login(String email, String password) =>
       _attempt(() => _repository.login(email: email, password: password));
 
-  /// Creates the account; with [photo], uploads it right after. A photo the
-  /// server refuses does not stop the sign-up.
   Future<void> register(
     String name,
     String email,
@@ -97,7 +91,6 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  /// Each returns an error message, or null when it worked.
   Future<String?> rename(String name) =>
       _update(() => _repository.rename(name));
 
@@ -119,7 +112,6 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  /// Returns an error message, or null when it worked.
   Future<String?> changePassword(String current, String next) async {
     try {
       await _repository.changePassword(current, next);
