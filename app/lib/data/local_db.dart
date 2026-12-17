@@ -8,21 +8,6 @@ import 'history_point.dart';
 import 'portfolio.dart';
 import 'price_repository.dart';
 
-/// The SQLite database on the phone: a copy of what the server sent, so the
-/// app opens and shows the account, the portfolio, the last prices and the
-/// charts without internet. The server stays the source of truth; this is
-/// rewritten every time fresh data arrives.
-///
-/// Tables:
-/// - `profile`   the signed-in user (one row)
-/// - `holdings`  each account's portfolio, one row per holding
-/// - `sync_state` accounts with changes the server has not got yet
-/// - `snapshot`  the last live prices (one row, as the server sent them)
-/// - `history`   daily and weekly prices per asset, for the charts
-/// - `spark`     the small 30-day charts in the market list
-///
-/// The profile, holdings and snapshot are also kept in memory, because the
-/// screens read them without waiting.
 class LocalDb {
   LocalDb._(this.db);
 
@@ -41,8 +26,6 @@ class LocalDb {
   late final SnapshotCache snapshot = _SqlSnapshot(this);
   late final PriceArchive archive = _SqlArchive(this);
 
-  /// Opens (or creates) the database in [dir] and loads what the screens
-  /// need right away. Pass [inMemoryDatabasePath] as [dir] in tests.
   static Future<LocalDb> open(DatabaseFactory factory, String dir) async {
     final path = dir == inMemoryDatabasePath ? dir : p.join(dir, fileName);
     final db = await factory.openDatabase(
