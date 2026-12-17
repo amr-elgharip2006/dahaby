@@ -2,11 +2,6 @@ import 'package:equatable/equatable.dart';
 
 double? _d(Object? v) => v is num ? v.toDouble() : null;
 
-/// Prices for one asset in EGP per unit.
-///
-/// [buy] is what you pay a dealer or bank, [sell] is what they pay you,
-/// and [ref] is the world (metals) or official (currencies) price.
-/// [prev] is what one unit was worth at yesterday's close.
 class Quote extends Equatable {
   const Quote({this.buy, this.sell, this.ref, this.prev});
 
@@ -15,16 +10,13 @@ class Quote extends Equatable {
   final double? ref;
   final double? prev;
 
-  /// What one unit is worth if you sell it today.
   double? get value => sell ?? ref;
 
-  /// Today's move against yesterday's close, in EGP.
   double? get change {
     final v = value;
     return v == null || prev == null ? null : v - prev!;
   }
 
-  /// Today's move in percent.
   double? get changePct {
     final c = change;
     return c == null || prev == null || prev == 0 ? null : c / prev! * 100;
@@ -45,7 +37,6 @@ class Quote extends Equatable {
   List<Object?> get props => [buy, sell, ref, prev];
 }
 
-/// World ounce prices in USD. Update every few seconds.
 class WorldPrices extends Equatable {
   const WorldPrices({
     required this.goldOunceUsd,
@@ -73,7 +64,6 @@ class WorldPrices extends Equatable {
   List<Object?> get props => [goldOunceUsd, silverOunceUsd, asOf];
 }
 
-/// One message from the backend: every price the app shows.
 class PriceSnapshot extends Equatable {
   const PriceSnapshot({
     required this.updatedAt,
@@ -87,10 +77,8 @@ class PriceSnapshot extends Equatable {
   final double? usdEgp;
   final WorldPrices? world;
 
-  /// When the Egyptian market (dealer) prices were last read.
   final DateTime? localAsOf;
 
-  /// Asset id -> prices. See data/assets.dart for the ids.
   final Map<String, Quote> assets;
 
   Quote? quote(String assetId) => assets[assetId];
