@@ -8,14 +8,11 @@ import '../config.dart';
 import 'history_point.dart';
 import 'price_snapshot.dart';
 
-/// Keeps the last snapshot on the device so the app can open without internet.
 abstract class SnapshotCache {
   String? read();
   Future<void> write(String json);
 }
 
-/// The last snapshot in shared_preferences, used by the web build (the
-/// phone keeps it in SQLite).
 class PrefsSnapshotCache implements SnapshotCache {
   PrefsSnapshotCache(this._prefs);
 
@@ -29,17 +26,13 @@ class PrefsSnapshotCache implements SnapshotCache {
   Future<void> write(String json) => _prefs.setString(_key, json);
 }
 
-/// Price history saved on the device, so the charts still show the last
-/// days the app saw when there is no internet.
 abstract class PriceArchive {
-  /// [series] is 'daily' (Egyptian market) or 'long' (weekly world/official).
   Future<void> saveHistory(
     String assetId,
     String series,
     List<HistoryPoint> points,
   );
 
-  /// Saved points from [from] on (all of them when null), oldest first.
   Future<List<HistoryPoint>> history(
     String assetId,
     String series, {
@@ -50,8 +43,6 @@ abstract class PriceArchive {
   Future<Map<String, List<double>>> spark();
 }
 
-/// The app's only door to price data. It talks to the Dahaby backend and
-/// nothing else.
 class PriceRepository {
   PriceRepository({
     required SnapshotCache cache,
@@ -72,12 +63,10 @@ class PriceRepository {
 
   final SnapshotCache _cache;
 
-  /// The device copy of past prices; null keeps nothing (the web build).
   final PriceArchive? archive;
   final Dio _dio;
   final WebSocketChannel Function(Uri uri) _connect;
 
-  /// The snapshot saved from the last session, if any.
   PriceSnapshot? cached() {
     final raw = _cache.read();
     if (raw == null) return null;
@@ -88,14 +77,11 @@ class PriceRepository {
     }
   }
 
-  /// One-off fetch, used when the socket is not available.
   Future<PriceSnapshot> fetch() async {
     final res = await _dio.get<Map<String, dynamic>>('/prices');
     return _accept(res.data!);
   }
 
-  /// Daily values of every asset for the last [days] days, oldest first,
-  /// for the small charts in the market list.
   Future<Map<String, List<double>>> spark({int days = 30}) => _orSaved(
     () async {
       final series = await _spark(days);
@@ -123,7 +109,6 @@ class PriceRepository {
     };
   }
 
-  /// Daily prices of one asset for the last [days] days, oldest first.
   Future<List<HistoryPoint>> history(String assetId, {int days = 30}) =>
       _orSaved(
         () async {
@@ -152,8 +137,6 @@ class PriceRepository {
     ];
   }
 
-  /// Weekly official (currencies) or world (metals) prices since March 2024,
-  /// oldest first, as points with only [HistoryPoint.ref] set.
   Future<List<HistoryPoint>> longHistory(String assetId) => _orSaved(
     () async {
       final points = await _longHistory(assetId);
@@ -181,8 +164,6 @@ class PriceRepository {
     ];
   }
 
-  /// Asks the server; when that fails, answers from the device copy, or
-  /// rethrows when there is no copy either.
   Future<T> _orSaved<T>(
     Future<T> Function() online,
     Future<T> Function() saved,
@@ -202,9 +183,6 @@ class PriceRepository {
     }
   }
 
-  /// Live prices. The backend pushes a snapshot on connect and again every
-  /// time a price moves. The stream ends or errors when the connection drops;
-  /// the caller decides when to reconnect.
   Stream<PriceSnapshot> live() async* {
     final channel = _connect(pricesSocketUri);
     try {
@@ -215,7 +193,7 @@ class PriceRepository {
         try {
           snapshot = _accept(jsonDecode(message) as Map<String, dynamic>);
         } catch (_) {
-          continue; // skip a malformed message, keep the connection
+          continue;
         }
         yield snapshot;
       }
