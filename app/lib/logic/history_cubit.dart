@@ -23,21 +23,14 @@ class HistoryState extends Equatable {
   List<Object?> get props => [assetId, days, status, points];
 }
 
-/// Loads the history for the chart, one asset and range at a time.
-///
-/// A week and a month use the daily Egyptian market prices. Longer ranges
-/// use weekly official/world prices, which go back to March 2024;
-/// [allTime] (days = 0) is all of them.
 class HistoryCubit extends Cubit<HistoryState> {
   HistoryCubit(this._repository, {String assetId = 'gold21'})
     : super(HistoryState(assetId: assetId));
 
   static const allTime = 0;
 
-  /// Ranges at or above this use the long weekly series.
   static const longFrom = 90;
 
-  /// True when [days] is served from the weekly official/world series.
   static bool isLong(int days) => days == allTime || days >= longFrom;
 
   final PriceRepository _repository;
