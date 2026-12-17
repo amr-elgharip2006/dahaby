@@ -6,7 +6,6 @@ import 'portfolio_cubit.dart';
 
 enum ProposalStatus { pending, applied, dismissed, failed }
 
-/// One bubble in the chat. Assistant bubbles may carry proposals.
 class ChatEntry extends Equatable {
   const ChatEntry({
     required this.fromUser,
@@ -22,10 +21,8 @@ class ChatEntry extends Equatable {
   final List<Proposal> proposals;
   final Map<String, ProposalStatus> status;
 
-  /// What the agent did before answering, shown above its reply.
   final List<String> steps;
 
-  /// Next steps the agent offers.
   final List<FollowUp> suggestions;
 
   ProposalStatus statusOf(Proposal p) => status[p.id] ?? ProposalStatus.pending;
@@ -61,18 +58,14 @@ class AssistantState extends Equatable {
   final List<ChatEntry> entries;
   final bool sending;
 
-  /// Arabic error from the last attempt, shown under the chat.
   final String? error;
 
-  /// The message that failed, so the input can offer it again.
   final String? failedText;
 
   @override
   List<Object?> get props => [entries, sending, error, failedText];
 }
 
-/// Runs the chat with the assistant agent and applies the portfolio changes
-/// the user confirms.
 class AssistantCubit extends Cubit<AssistantState> {
   AssistantCubit(this._repository, this._portfolio)
     : super(const AssistantState());
@@ -107,7 +100,6 @@ class AssistantCubit extends Cubit<AssistantState> {
       );
     } on AssistantException catch (e) {
       if (isClosed) return;
-      // Drop the unanswered message so the conversation keeps alternating.
       emit(
         AssistantState(
           entries: state.entries.sublist(0, state.entries.length - 1),
