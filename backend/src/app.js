@@ -87,8 +87,8 @@ export function buildApp({
   app.post(
     '/auth/register',
     authRoute(async (req, res) => {
-      const { email, password, name } = body(req);
-      res.status(201).json(await accounts.register({ email, password, name }));
+      const { email, password, name, gender } = body(req);
+      res.status(201).json(await accounts.register({ email, password, name, gender }));
     }),
   );
   app.post(
@@ -115,8 +115,8 @@ export function buildApp({
     '/me',
     signedIn,
     guard((req, res) => {
-      const { name, avatar } = body(req);
-      res.json({ user: accounts.updateProfile(req.user.id, { name, avatar }) });
+      const { name, avatar, gender } = body(req);
+      res.json({ user: accounts.updateProfile(req.user.id, { name, avatar, gender }) });
     }),
   );
   app.put(
@@ -260,7 +260,11 @@ export function buildApp({
         b.portfolio == null && user
           ? accounts.getPortfolio(user.id).holdings
           : parsePortfolio(b.portfolio);
-      res.json(await handler(b, portfolio));
+      // Who Layla is talking to: first name and gender, so she can greet them
+      // and use the right Arabic forms.
+      const me = user ? accounts.profile(user.id) : null;
+      const who = me ? { name: me.name, gender: me.gender } : null;
+      res.json(await handler(b, portfolio, who));
     } catch (e) {
       if (e instanceof PortfolioError) return fail(res, 400, e.message);
       if (e instanceof AgentError) return fail(res, e.status, e.message);
@@ -270,12 +274,18 @@ export function buildApp({
 
   app.post(
     '/ai/agent',
-    assistant((body, portfolio) =>
-      agent.run({ messages: parseMessages(body.messages), portfolio, lang: langOf(body) }),
+    assistant((body, portfolio, who) =>
+      agent.run({ messages: parseMessages(body.messages), portfolio, lang: langOf(body), who }),
     ),
   );
-  app.post('/ai/summary', assistant((body, portfolio) => agent.summary({ portfolio, lang: langOf(body) })));
-  app.post('/ai/analysis', assistant((body, portfolio) => agent.analysis({ portfolio, lang: langOf(body) })));
+  app.post(
+    '/ai/summary',
+    assistant((body, portfolio, who) => agent.summary({ portfolio, lang: langOf(body), who })),
+  );
+  app.post(
+    '/ai/analysis',
+    assistant((body, portfolio, who) => agent.analysis({ portfolio, lang: langOf(body), who })),
+  );
 
   app.use((_req, res) => fail(res, 404, 'not found'));
   // Express needs all four arguments to treat this as the error handler.

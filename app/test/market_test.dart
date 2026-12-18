@@ -196,7 +196,7 @@ void main() {
     expect(find.byKey(const Key('assistant-bubble')), findsOneWidget);
     await tester.tap(find.byKey(const Key('assistant-bubble')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('أنا دهبي'), findsOneWidget);
+    expect(find.textContaining('أنا ليلى'), findsOneWidget);
     expect(AssistantLauncher.isOpen.value, isTrue);
 
     // The button steps aside while a sheet is open.
@@ -209,7 +209,7 @@ void main() {
     await tester.tap(find.byTooltip('اقفل'));
     await tester.pumpAndSettle();
     expect(tester.widget<AnimatedScale>(scale).scale, 1);
-    expect(find.textContaining('أنا دهبي'), findsNothing);
+    expect(find.textContaining('أنا ليلى'), findsNothing);
     expect(AssistantLauncher.isOpen.value, isFalse);
   });
 }

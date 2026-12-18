@@ -58,6 +58,15 @@ void main() {
     }
   });
 
+  test('a new man or woman gets a face that fits', () {
+    for (final id in ['a', 'b', 'sara', '42', '']) {
+      expect(defaultCartoon(id, 'f'), 19);
+      expect(defaultCartoon(id, 'm'), 18);
+    }
+    expect({...maleCartoons, ...femaleCartoons}.length, cartoonCount);
+    expect(cartoonsFor('f').take(femaleCartoons.length), femaleCartoons);
+  });
+
   testWidgets('all cartoons draw', (tester) async {
     await tester.pumpWidget(
       _app(

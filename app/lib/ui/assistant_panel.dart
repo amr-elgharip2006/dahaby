@@ -135,7 +135,7 @@ abstract final class AssistantLauncher {
   }
 }
 
-/// The floating "دهبي" button. Sits above every page, can be dragged to
+/// The floating "ليلى" button. Sits above every page, can be dragged to
 /// either side, and opens the assistant sheet.
 class AssistantBubble extends StatefulWidget {
   const AssistantBubble({super.key});
@@ -247,7 +247,7 @@ class _AssistantBubbleState extends State<AssistantBubble>
                 child: Semantics(
                   key: const Key('assistant-bubble'),
                   button: true,
-                  label: context.t('اسأل دهبي', 'Ask Dahaby'),
+                  label: context.t('اسأل ليلى', 'Ask Layla'),
                   child: Row(
                     textDirection: _left
                         ? TextDirection.ltr
@@ -420,7 +420,7 @@ class _BubbleFace extends StatelessWidget {
   }
 }
 
-/// The chat with "دهبي", the assistant agent. It reads live prices and the
+/// The chat with "ليلى", the assistant agent. It reads live prices and the
 /// portfolio, and proposes portfolio changes the user confirms here.
 class AssistantPanel extends StatefulWidget {
   const AssistantPanel({super.key, this.scroll});
@@ -559,8 +559,8 @@ class _AssistantPanelState extends State<AssistantPanel> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                 child: Text(
                   context.t(
-                    'دهبي بيشرح الأرقام وبس، مش نصيحة بيع أو شرا.',
-                    'Dahaby explains numbers only; it is not advice to buy or sell.',
+                    'ليلى بتشرح الأرقام وبس، مش نصيحة بيع أو شرا.',
+                    'Layla explains numbers only; it is not advice to buy or sell.',
                   ),
                   style: text.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,
@@ -597,7 +597,7 @@ class _Header extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  context.t('دهبي', 'Dahaby'),
+                  context.t('ليلى', 'Layla'),
                   style: text.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -606,9 +606,9 @@ class _Header extends StatelessWidget {
                   duration: const Duration(milliseconds: 250),
                   child: Text(
                     context.select((AssistantCubit c) => c.state.sending)
-                        ? context.t('بيشتغل على طلبك...', 'Working on it...')
+                        ? context.t('بتشتغل على طلبك...', 'Working on it...')
                         : context.t(
-                            'مساعدك الذكي · شايف الأسعار ومحفظتك',
+                            'مساعدتك الذكية · شايفة الأسعار ومحفظتك',
                             'Your AI assistant · sees prices and your portfolio',
                           ),
                     key: ValueKey(
@@ -676,8 +676,8 @@ class _Welcome extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           context.t(
-            'أنا دهبي. بشوف الأسعار لحظة بلحظة وبفهم محفظتك. اسألني أي حاجة، أو قولي عندك ايه وأنا أجهزهولك.',
-            'I am Dahaby. I watch prices live and understand your portfolio. Ask me anything, or tell me what you own and I will set it up.',
+            'أنا ليلى، مساعدتك في دهبي. بشوف الأسعار لحظة بلحظة وبفهم محفظتك. اسألني أي حاجة، أو قولي عندك ايه وأنا أجهزهولك.',
+            'I am Layla, your Dahaby assistant. I watch prices live and understand your portfolio. Ask me anything, or tell me what you own and I will set it up.',
           ),
           textAlign: TextAlign.center,
           style: text.bodyMedium?.copyWith(

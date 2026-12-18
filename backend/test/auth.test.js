@@ -53,11 +53,15 @@ const signUp = async (email, name = 'User') =>
 
 test('sign up, keep a portfolio on the server, sign out', async () => {
   const r = await call('POST', '/auth/register', {
-    body: { email: 'amr@example.com', password: 'gold-2026', name: 'عمرو' },
+    body: { email: 'amr@example.com', password: 'gold-2026', name: 'عمرو', gender: 'm' },
   });
   assert.equal(r.status, 201);
   const { token, user } = r.json;
   assert.equal(user.name, 'عمرو');
+  assert.equal(user.gender, 'm');
+  assert.equal((await call('POST', '/auth/register', {
+    body: { email: 'x@example.com', password: 'gold-2026', name: 'x', gender: 'other' },
+  })).json.code, 'bad_gender');
 
   assert.equal((await call('POST', '/auth/register', {
     body: { email: 'amr@example.com', password: 'gold-2026', name: 'x' },
@@ -89,6 +93,11 @@ test('sign up, keep a portfolio on the server, sign out', async () => {
   // A cartoon avatar and a photo.
   assert.equal((await call('PATCH', '/me', { token, body: { avatar: 'c3' } })).json.user.avatar, 'c3');
   assert.equal((await call('PATCH', '/me', { token, body: { avatar: 'c99' } })).json.code, 'bad_avatar');
+  assert.equal((await call('PATCH', '/me', { token, body: { avatar: 'c17' } })).json.user.avatar, 'c17');
+  // Gender: man or woman, so new faces fit; anything else is refused.
+  assert.equal((await call('PATCH', '/me', { token, body: { gender: 'f' } })).json.user.gender, 'f');
+  assert.equal((await call('PATCH', '/me', { token, body: { gender: 'x' } })).json.code, 'bad_gender');
+  assert.equal((await call('PATCH', '/me', { token, body: { gender: null } })).json.user.gender, null);
   const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]).toString('base64');
   const withPhoto = await call('PUT', '/me/photo', { token, body: { data: png } });
   assert.equal(withPhoto.json.user.photo, png);

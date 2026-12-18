@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'assistant_avatar.dart';
+
 import 'l10n.dart';
 import 'logo.dart';
 import 'theme.dart';
@@ -134,8 +136,8 @@ class _Pitch extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             context.t(
-              'أسعار الدهب والفضة والعملات بالجنيه المصري، لحظة بلحظة. ومعاك مساعد ذكي يشرحلك السوق ويتابع محفظتك.',
-              'Gold, silver and currency prices in Egyptian pounds, live. With a smart assistant that explains the market and follows your portfolio.',
+              'أسعار الدهب والفضة والعملات بالجنيه المصري، لحظة بلحظة. ومعاك ليلى، مساعدة ذكية تشرحلك السوق وتتابع محفظتك.',
+              'Gold, silver and currency prices in Egyptian pounds, live. With Layla, a smart assistant who explains the market and follows your portfolio.',
             ),
             style: text.titleMedium?.copyWith(
               color: scheme.onSurfaceVariant,
@@ -161,8 +163,8 @@ class _Pitch extends StatelessWidget {
             (
               Icons.auto_awesome_outlined,
               context.t(
-                'مساعد بيشرح الأرقام من غير نصايح',
-                'An assistant that explains numbers, no advice',
+                'ليلى بتشرح الأرقام من غير نصايح',
+                'Layla explains numbers, no advice',
               ),
             ),
           ])
@@ -176,6 +178,43 @@ class _Pitch extends StatelessWidget {
                 ],
               ),
             ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Row(
+              children: [
+                const AssistantMascot(size: 52),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.t('ليلى', 'Layla'),
+                        style: text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        context.t(
+                          'مساعدتك الذكية. اسألها عن أي سعر أو عن محفظتك.',
+                          'Your smart assistant. Ask her about any price or your portfolio.',
+                        ),
+                        style: text.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
