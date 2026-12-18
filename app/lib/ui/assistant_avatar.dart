@@ -2,9 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// "ليلى", the assistant: her portrait in a circle with a thin gold edge.
-/// She breathes gently; while she is [thinking] she sways a little and a
-/// gold ring spins round her.
 class AssistantMascot extends StatefulWidget {
   const AssistantMascot({super.key, this.size = 40, this.thinking = false});
 
@@ -63,7 +60,6 @@ class _AssistantMascotState extends State<AssistantMascot>
             return Stack(
               alignment: Alignment.center,
               children: [
-                // Soft glow disc.
                 Container(
                   width: size,
                   height: size,
