@@ -25,13 +25,10 @@ import 'theme.dart';
 final _dayMonth = DateFormat('d MMM', 'en_US');
 final _dayMonthYear = DateFormat('d MMM yyyy', 'en_US');
 
-/// Opens the full page of one asset: price, chart and history. The asset id
-/// goes in the address (`/asset/gold21`), see `router.dart`.
 void openAsset(BuildContext context, String assetId) {
   context.push(AppRoutes.asset(assetId));
 }
 
-/// One asset on its own page.
 class AssetScreen extends StatelessWidget {
   const AssetScreen({super.key, required this.assetId});
 
@@ -59,8 +56,6 @@ class AssetScreen extends StatelessWidget {
   }
 }
 
-/// الرسم: pick an asset and explore its price, now and back to 2016 for
-/// the dollar. Uses the app's [HistoryCubit].
 class ChartScreen extends StatelessWidget {
   const ChartScreen({super.key});
 
@@ -136,7 +131,6 @@ class _AssetPicker extends StatelessWidget {
   }
 }
 
-/// One asset in the picker row: icon, short name and today's change.
 class _AssetPickerChip extends StatelessWidget {
   const _AssetPickerChip({
     super.key,
@@ -208,8 +202,6 @@ class _AssetPickerChip extends StatelessWidget {
   }
 }
 
-/// The whole story of one asset: price (or the price on the day you touch on
-/// the chart), the chart, the range, stats, today's quotes and history.
 class AssetDetail extends StatefulWidget {
   const AssetDetail({super.key, required this.assetId});
 
@@ -220,7 +212,6 @@ class AssetDetail extends StatefulWidget {
 }
 
 class _AssetDetailState extends State<AssetDetail> {
-  /// The point under the finger, while the user scrubs the chart.
   int? _touched;
 
   void _onTouch(int? i) {
@@ -236,7 +227,6 @@ class _AssetDetailState extends State<AssetDetail> {
     context.read<HistoryCubit>().load(days: days);
   }
 
-  /// The points that have a price, once this asset's history is in.
   List<HistoryPoint> _pricedPoints(HistoryState history, bool ready) => ready
       ? [
           for (final p in history.points)
@@ -257,7 +247,6 @@ class _AssetDetailState extends State<AssetDetail> {
     final points = _pricedPoints(history, ready);
     final format = asset.isCurrency ? egp : price;
 
-    // The headline: the touched day, or now.
     final touched = _touched != null && _touched! < points.length
         ? points[_touched!]
         : null;
@@ -307,8 +296,6 @@ class _AssetDetailState extends State<AssetDetail> {
   }
 }
 
-/// Everything under the chart: range stats, today's quotes, the pound's
-/// history for the dollar, and a button to ask Layla.
 class _AssetFacts extends StatelessWidget {
   const _AssetFacts({
     super.key,
@@ -341,7 +328,6 @@ class _AssetFacts extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _QuoteGrid(quote: quote, asset: asset),
         ),
-        // The pound against the dollar, back to 2016.
         if (asset.id == 'USD') ...[
           const SizedBox(height: 18),
           Padding(
@@ -356,7 +342,6 @@ class _AssetFacts extends StatelessWidget {
   }
 }
 
-/// The asset's name, the shown price, and how much it moved over the range.
 class _Headline extends StatelessWidget {
   const _Headline({
     super.key,
@@ -415,7 +400,6 @@ class _Headline extends StatelessWidget {
   }
 }
 
-/// The big price number with the pound sign after it.
 class _HeadlinePrice extends StatelessWidget {
   const _HeadlinePrice({super.key, required this.value, required this.format});
 
@@ -457,7 +441,6 @@ class _HeadlinePrice extends StatelessWidget {
   }
 }
 
-/// The move over the range, and the day or range it covers.
 class _HeadlineMove extends StatelessWidget {
   const _HeadlineMove({
     super.key,
@@ -510,7 +493,6 @@ class _HeadlineMove extends StatelessWidget {
   }
 }
 
-/// The chart, or a spinner, a retry button or a "not enough data" line.
 class _ChartArea extends StatelessWidget {
   const _ChartArea({
     super.key,
@@ -562,7 +544,6 @@ class _ChartArea extends StatelessWidget {
   }
 }
 
-/// Says where long ranges get their prices from.
 class _LongRangeNote extends StatelessWidget {
   const _LongRangeNote({super.key, required this.isCurrency});
 
@@ -591,7 +572,6 @@ class _LongRangeNote extends StatelessWidget {
   }
 }
 
-/// Opens the assistant with a question about this asset's move.
 class _AskLaylaButton extends StatelessWidget {
   const _AskLaylaButton({super.key, required this.asset, required this.days});
 
@@ -628,7 +608,6 @@ class _AskLaylaButton extends StatelessWidget {
   }
 }
 
-/// How far [value] is from [first], in pounds and in percent.
 (double?, double?) _moveFrom(double? first, double? value) {
   final change = first == null || value == null ? null : value - first;
   final pct = change == null || first == 0 ? null : change / first! * 100;
@@ -683,7 +662,6 @@ class _RangePicker extends StatelessWidget {
   }
 }
 
-/// One range in the picker, like "شهر".
 class _RangeTab extends StatelessWidget {
   const _RangeTab({
     super.key,
@@ -745,7 +723,6 @@ class _Chart extends StatelessWidget {
   final Color color;
   final ValueChanged<int?> onTouch;
 
-  /// The price line, with a dot on the last point and a fade under it.
   LineChartBarData _line(List<FlSpot> spots, ColorScheme scheme) {
     return LineChartBarData(
       spots: spots,
@@ -775,7 +752,6 @@ class _Chart extends StatelessWidget {
     );
   }
 
-  /// Scrubbing: reports the touched point and shows its date.
   LineTouchData _touch(ColorScheme scheme) {
     return LineTouchData(
       handleBuiltInTouches: true,
@@ -835,7 +811,6 @@ class _Chart extends StatelessWidget {
     final pad = hi == lo ? (hi.abs() * 0.01 + 1) : (hi - lo) * 0.14;
 
     return Directionality(
-      // Time runs left to right, as on every price chart.
       textDirection: TextDirection.ltr,
       child: LineChart(
         duration: const Duration(milliseconds: 350),
@@ -844,7 +819,6 @@ class _Chart extends StatelessWidget {
           maxY: hi + pad,
           clipData: const FlClipData.all(),
           lineBarsData: [_line(spots, scheme)],
-          // A faint line at the starting price.
           extraLinesData: ExtraLinesData(
             horizontalLines: [
               HorizontalLine(
