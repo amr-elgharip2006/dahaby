@@ -2,14 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart' hide TextDirection;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/assets.dart';
 import '../data/portfolio.dart';
+import '../data/price_snapshot.dart';
 import '../logic/portfolio_cubit.dart';
 import '../logic/prices_cubit.dart';
+import 'asset_icon.dart';
 import 'common.dart';
+import 'theme.dart';
 
 final _day = DateFormat('d/M/yyyy', 'en_US');
+
+/// How much the holdings moved today, from yesterday's close.
+double? todayChange(PortfolioValuation valuation, PriceSnapshot? snapshot) {
+  double? sum;
+  for (final x in valuation.items) {
+    final c = snapshot?.quote(x.holding.assetId)?.change;
+    if (c == null) continue;
+    sum = (sum ?? 0) + c * x.holding.quantity;
+  }
+  return sum;
+}
 
 /// محفظتي: what the user owns, what it is worth today, and the profit.
 class PortfolioScreen extends StatelessWidget {
@@ -22,18 +37,29 @@ class PortfolioScreen extends StatelessWidget {
     final valuation = PortfolioValuation(holdings, snapshot);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('محفظتي')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showHoldingSheet(context),
-        icon: const Icon(Icons.add),
-        label: const Text('ضيف'),
+      appBar: AppBar(
+        title: const Text('محفظتي'),
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+              onPressed: () => showHoldingSheet(context),
+              icon: const Icon(LucideIcons.plus, size: 18),
+              label: const Text('ضيف'),
+            ),
+          ),
+        ],
       ),
       body: holdings.isEmpty
           ? const _Empty()
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
               children: [
-                _TotalCard(valuation: valuation),
+                _TotalCard(
+                  valuation: valuation,
+                  today: todayChange(valuation, snapshot),
+                ),
                 const SizedBox(height: 16),
                 for (final kind in AssetKind.values)
                   if (valuation.items.any(
@@ -41,9 +67,21 @@ class PortfolioScreen extends StatelessWidget {
                   )) ...[
                     SectionCard(
                       title: kindNameAr(kind),
+                      trailing: Text(
+                        egpWhole(valuation.valueByKind[kind]),
+                        textDirection: TextDirection.ltr,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: tabular,
+                        ),
+                      ),
                       children: [
                         for (final x in valuation.items)
-                          if (x.holding.asset?.kind == kind) _HoldingTile(x),
+                          if (x.holding.asset?.kind == kind)
+                            _HoldingTile(
+                              x,
+                              snapshot?.quote(x.holding.assetId)?.changePct,
+                            ),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -60,86 +98,165 @@ class PortfolioScreen extends StatelessWidget {
   }
 }
 
+/// The account card: total value, today's move, profit, and how the money is
+/// split between gold, silver and currencies.
 class _TotalCard extends StatelessWidget {
-  const _TotalCard({required this.valuation});
+  const _TotalCard({required this.valuation, required this.today});
 
   final PortfolioValuation valuation;
+  final double? today;
+
+  static const _kindColors = {
+    AssetKind.gold: Color(0xFFE2B032),
+    AssetKind.silver: Color(0xFFB4BECC),
+    AssetKind.currency: Color(0xFF3B82F6),
+  };
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final onCard = scheme.onPrimaryContainer;
+    final colors = MarketColors.of(context);
+    const muted = Color(0xFFB9C2D3);
     final profit = valuation.totalProfit;
     final pct = valuation.totalProfitPct;
     final byKind = valuation.valueByKind;
-    return Card(
-      color: scheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'قيمة محفظتك النهارده',
-              style: text.titleMedium?.copyWith(color: onCard),
+    final total = valuation.totalValue;
+    final t = today;
+
+    Widget figure(String label, double? v, double? p) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: text.labelMedium?.copyWith(color: muted)),
+          Text(
+            v == null
+                ? '—'
+                : '${signedEgp(v)}${p == null ? '' : '  ${signedPct(p)}'}',
+            textDirection: TextDirection.ltr,
+            style: text.titleSmall?.copyWith(
+              color: v == null ? muted : colors.forChange(v),
+              fontWeight: FontWeight.w800,
+              fontFeatures: tabular,
             ),
-            const SizedBox(height: 8),
-            Text(
-              '${egpWhole(valuation.totalValue)} جنيه',
-              style: text.displaySmall?.copyWith(
-                color: onCard,
-                fontWeight: FontWeight.w700,
+          ),
+        ],
+      ),
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: colors.panel,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'قيمة محفظتك النهارده',
+            style: text.titleSmall?.copyWith(color: muted),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              AnimatedNumber(
+                value: total,
+                format: egpWhole,
+                style: text.displaySmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  height: 1.1,
+                ),
               ),
-            ),
-            if (profit != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                '${profit >= 0 ? 'مكسب' : 'خسارة'} ${signedEgp(profit)} جنيه'
-                '${pct == null ? '' : ' (${signedPct(pct)})'}',
-                textDirection: TextDirection.rtl,
-                style: text.titleSmall?.copyWith(
-                  color: profitColor(context, profit),
-                  fontWeight: FontWeight.w600,
+              const SizedBox(width: 6),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  'جنيه',
+                  style: text.titleMedium?.copyWith(color: muted),
                 ),
               ),
             ],
-            if (byKind.length > 1) ...[
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final e in byKind.entries)
-                    Chip(
-                      visualDensity: VisualDensity.compact,
-                      label: Text('${kindNameAr(e.key)}: ${egpWhole(e.value)}'),
-                    ),
-                ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              figure(
+                'النهارده',
+                t,
+                t == null || total - t == 0 ? null : t / (total - t) * 100,
               ),
+              figure('مكسبك من الأول', profit, pct),
             ],
-            const SizedBox(height: 6),
-            Text(
-              'محسوبة باللي التاجر أو البنك هيدفعه لو بعت النهارده.',
-              style: text.bodySmall?.copyWith(color: onCard),
+          ),
+          if (byKind.isNotEmpty && total > 0) ...[
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                height: 8,
+                child: Row(
+                  children: [
+                    for (final e in byKind.entries)
+                      Expanded(
+                        flex: (e.value / total * 1000).round().clamp(1, 1000),
+                        child: Container(color: _kindColors[e.key]),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 14,
+              runSpacing: 4,
+              children: [
+                for (final e in byKind.entries)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: _kindColors[e.key],
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${kindNameAr(e.key)} ${(e.value / total * 100).round()}%',
+                        style: text.labelMedium?.copyWith(color: muted),
+                      ),
+                    ],
+                  ),
+              ],
             ),
           ],
-        ),
+          const SizedBox(height: 10),
+          Text(
+            'محسوبة باللي التاجر أو البنك هيدفعه لو بعت النهارده.',
+            style: text.labelSmall?.copyWith(color: muted),
+          ),
+        ],
       ),
     );
   }
 }
 
 class _HoldingTile extends StatelessWidget {
-  const _HoldingTile(this.item);
+  const _HoldingTile(this.item, this.todayPct);
 
   final HoldingValue item;
+  final double? todayPct;
 
   @override
   Widget build(BuildContext context) {
     final h = item.holding;
     final asset = h.asset!;
     final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
     final profit = item.profit;
     final details = [
       '${quantity(h.quantity)} ${asset.unitAr}',
@@ -152,14 +269,31 @@ class _HoldingTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
+            AssetIcon(asset.id, size: 40),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(asset.nameAr, style: text.bodyLarge),
-                  Text(details, style: text.bodySmall),
+                  Text(
+                    asset.nameAr,
+                    style: text.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    details,
+                    style: text.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                   if (h.note != null && h.note!.isNotEmpty)
-                    Text(h.note!, style: text.bodySmall),
+                    Text(
+                      h.note!,
+                      style: text.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -170,17 +304,21 @@ class _HoldingTile extends StatelessWidget {
                   egpWhole(item.value),
                   textDirection: TextDirection.ltr,
                   style: text.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: tabular,
                   ),
                 ),
                 if (profit != null)
                   Text(
                     '${signedEgp(profit)} (${signedPct(item.profitPct ?? 0)})',
                     textDirection: TextDirection.ltr,
-                    style: text.bodySmall?.copyWith(
+                    style: text.labelSmall?.copyWith(
                       color: profitColor(context, profit),
+                      fontWeight: FontWeight.w700,
                     ),
-                  ),
+                  )
+                else
+                  ChangeBadge(pct: todayPct, dense: true),
               ],
             ),
           ],
@@ -202,15 +340,21 @@ class _Empty extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.account_balance_wallet_outlined,
-              size: 56,
-              color: Theme.of(context).colorScheme.outline,
+              LucideIcons.wallet,
+              size: 64,
+              color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(height: 16),
             const Text(
               'محفظتك فاضية.\nضيف الذهب أو الفضة أو العملات اللي عندك، '
               'أو قول للمساعد "عندي 10 جرام عيار 21".',
               textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => showHoldingSheet(context),
+              icon: const Icon(LucideIcons.plus, size: 18),
+              label: const Text('ضيف أول حاجة'),
             ),
           ],
         ),
@@ -225,7 +369,6 @@ Future<void> showHoldingSheet(BuildContext context, {Holding? existing}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    showDragHandle: true,
     builder: (_) => BlocProvider.value(
       value: cubit,
       child: _HoldingForm(existing: existing),
@@ -322,10 +465,7 @@ class _HoldingFormState extends State<_HoldingForm> {
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: _assetId,
-                decoration: const InputDecoration(
-                  labelText: 'النوع',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'النوع'),
                 items: [
                   for (final a in assets)
                     DropdownMenuItem(
@@ -347,7 +487,6 @@ class _HoldingFormState extends State<_HoldingForm> {
                 decoration: InputDecoration(
                   labelText: 'الكمية',
                   suffixText: asset.unitAr,
-                  border: const OutlineInputBorder(),
                 ),
                 validator: _positive,
               ),
@@ -362,13 +501,12 @@ class _HoldingFormState extends State<_HoldingForm> {
                   labelText: 'سعر الشراء لل$unit (اختياري)',
                   helperText: 'عشان نحسب مكسبك أو خسارتك',
                   suffixText: 'جنيه',
-                  border: const OutlineInputBorder(),
                 ),
                 validator: (v) => _positive(v, optional: true),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
-                icon: const Icon(Icons.event),
+                icon: const Icon(LucideIcons.calendarDays, size: 18),
                 label: Text(
                   _boughtOn == null
                       ? 'تاريخ الشراء (اختياري)'
@@ -390,7 +528,6 @@ class _HoldingFormState extends State<_HoldingForm> {
                 maxLength: 200,
                 decoration: const InputDecoration(
                   labelText: 'ملاحظة (اختياري)',
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 8),

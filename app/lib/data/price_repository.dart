@@ -5,6 +5,7 @@ import 'package:hive/hive.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../config.dart';
+import 'history_point.dart';
 import 'price_snapshot.dart';
 
 /// Keeps the last snapshot on the device so the app can open without internet.
@@ -65,6 +66,37 @@ class PriceRepository {
   Future<PriceSnapshot> fetch() async {
     final res = await _dio.get<Map<String, dynamic>>('/prices');
     return _accept(res.data!);
+  }
+
+  /// Daily values of every asset for the last [days] days, oldest first,
+  /// for the small charts in the market list.
+  Future<Map<String, List<double>>> spark({int days = 30}) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/spark',
+      queryParameters: {'days': days},
+    );
+    final raw = res.data?['assets'];
+    if (raw is! Map) return const {};
+    return {
+      for (final e in raw.entries)
+        if (e.value is List)
+          '${e.key}': [
+            for (final v in e.value as List)
+              if (v is num) v.toDouble(),
+          ],
+    };
+  }
+
+  /// Daily prices of one asset for the last [days] days, oldest first.
+  Future<List<HistoryPoint>> history(String assetId, {int days = 30}) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/history',
+      queryParameters: {'asset': assetId, 'days': days},
+    );
+    return [
+      for (final p in (res.data?['points'] as List? ?? const []))
+        ?HistoryPoint.fromJson(p),
+    ];
   }
 
   /// Live prices. The backend pushes a snapshot on connect and again every

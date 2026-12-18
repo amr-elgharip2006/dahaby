@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 
-import 'assistant_screen.dart';
+import 'asset_screen.dart';
+import 'calculator_screen.dart';
+import 'market_screen.dart';
 import 'portfolio_screen.dart';
-import 'prices_screen.dart';
 
-/// The three tabs: prices, portfolio, assistant.
+/// The four tabs: market, chart, portfolio, calculator. The assistant is not
+/// a tab; it floats above every page (see AssistantBubble).
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -15,29 +19,45 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
 
+  static const _tabs = [
+    (LucideIcons.chartCandlestick, LucideIcons600.chartCandlestick, 'السوق'),
+    (LucideIcons.chartSpline, LucideIcons600.chartSpline, 'الرسم'),
+    (LucideIcons.wallet, LucideIcons600.wallet, 'محفظتي'),
+    (LucideIcons.calculator, LucideIcons600.calculator, 'الحاسبة'),
+  ];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _tab,
-        children: const [PricesScreen(), PortfolioScreen(), AssistantScreen()],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.show_chart), label: 'الأسعار'),
-          NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            selectedIcon: Icon(Icons.account_balance_wallet),
-            label: 'محفظتي',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.auto_awesome_outlined),
-            selectedIcon: Icon(Icons.auto_awesome),
-            label: 'المساعد',
-          ),
+        children: const [
+          MarketScreen(),
+          ChartScreen(),
+          PortfolioScreen(),
+          CalculatorScreen(),
         ],
+      ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+        ),
+        child: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (i) => setState(() => _tab = i),
+          destinations: [
+            for (final (icon, selected, label) in _tabs)
+              NavigationDestination(
+                icon: Icon(icon),
+                selectedIcon: Icon(selected),
+                label: label,
+              ),
+          ],
+        ),
       ),
     );
   }

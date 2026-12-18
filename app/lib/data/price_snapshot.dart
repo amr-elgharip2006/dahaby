@@ -6,15 +6,29 @@ double? _d(Object? v) => v is num ? v.toDouble() : null;
 ///
 /// [buy] is what you pay a dealer or bank, [sell] is what they pay you,
 /// and [ref] is the world (metals) or official (currencies) price.
+/// [prev] is what one unit was worth at yesterday's close.
 class Quote extends Equatable {
-  const Quote({this.buy, this.sell, this.ref});
+  const Quote({this.buy, this.sell, this.ref, this.prev});
 
   final double? buy;
   final double? sell;
   final double? ref;
+  final double? prev;
 
   /// What one unit is worth if you sell it today.
   double? get value => sell ?? ref;
+
+  /// Today's move against yesterday's close, in EGP.
+  double? get change {
+    final v = value;
+    return v == null || prev == null ? null : v - prev!;
+  }
+
+  /// Today's move in percent.
+  double? get changePct {
+    final c = change;
+    return c == null || prev == null || prev == 0 ? null : c / prev! * 100;
+  }
 
   static Quote? fromJson(Object? json) {
     if (json is! Map) return null;
@@ -22,12 +36,13 @@ class Quote extends Equatable {
       buy: _d(json['buy']),
       sell: _d(json['sell']),
       ref: _d(json['ref']),
+      prev: _d(json['prev']),
     );
     return q.buy == null && q.sell == null && q.ref == null ? null : q;
   }
 
   @override
-  List<Object?> get props => [buy, sell, ref];
+  List<Object?> get props => [buy, sell, ref, prev];
 }
 
 /// World ounce prices in USD. Update every few seconds.
