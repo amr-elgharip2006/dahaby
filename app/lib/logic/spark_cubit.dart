@@ -4,9 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/price_repository.dart';
 
-/// Daily values of every asset for the small charts in the market list.
-/// Loads at start and again every [refresh]; on failure the last good
-/// series stay on screen.
 class SparkCubit extends Cubit<Map<String, List<double>>> {
   SparkCubit(this._repository, {this.refresh = const Duration(minutes: 30)})
     : super(const {});
@@ -25,9 +22,7 @@ class SparkCubit extends Cubit<Map<String, List<double>>> {
     try {
       final series = await _repository.spark();
       if (!isClosed && series.isNotEmpty) emit(series);
-    } catch (_) {
-      // Keep what we have; the next tick tries again.
-    }
+    } catch (_) {}
   }
 
   @override
