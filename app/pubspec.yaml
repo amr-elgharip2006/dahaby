@@ -74,6 +74,10 @@ flutter:
 
   # Cairo (SIL Open Font License, see fonts/OFL.txt). Bundled so Arabic text
   # looks the same on every device and never falls back to a late-loading font.
+  assets:
+    - assets/avatars/
+    - assets/assistant/
+
   fonts:
     - family: Cairo
       fonts:

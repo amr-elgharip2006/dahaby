@@ -387,7 +387,7 @@ class _BubbleFace extends StatelessWidget {
               ],
             ),
             child: Builder(
-              builder: (context) => AssistantOrb(
+              builder: (context) => AssistantMascot(
                 size: size - 5,
                 thinking: context.select((AssistantCubit c) => c.state.sending),
               ),
@@ -587,7 +587,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
       child: Row(
         children: [
-          AssistantOrb(
+          AssistantMascot(
             size: 44,
             thinking: context.select((AssistantCubit c) => c.state.sending),
           ),
@@ -666,7 +666,7 @@ class _Welcome extends StatelessWidget {
       controller: scroll,
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
       children: [
-        const Center(child: AssistantOrb(size: 96)),
+        const Center(child: AssistantMascot(size: 96)),
         const SizedBox(height: 18),
         Text(
           _greeting(context),
@@ -873,7 +873,7 @@ class _TypingState extends State<_Typing> {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          const AssistantOrb(size: 30, thinking: true),
+          const AssistantMascot(size: 30, thinking: true),
           const SizedBox(width: 10),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 300),
@@ -921,7 +921,7 @@ class _Bubble extends StatelessWidget {
                   runSpacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const AssistantOrb(size: 24),
+                    const AssistantMascot(size: 24),
                     for (final step in entry.steps) _StepChip(step),
                   ],
                 ),
