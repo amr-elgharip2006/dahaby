@@ -11,11 +11,9 @@ enum Connection { connecting, live, offline }
 class PricesState extends Equatable {
   const PricesState({this.snapshot, this.connection = Connection.connecting});
 
-  /// Latest prices, possibly from the cache. Null only before the first load.
   final PriceSnapshot? snapshot;
   final Connection connection;
 
-  /// True when the numbers on screen are not coming from a live connection.
   bool get isStale => snapshot != null && connection != Connection.live;
 
   PricesState copyWith({PriceSnapshot? snapshot, Connection? connection}) {
@@ -29,9 +27,6 @@ class PricesState extends Equatable {
   List<Object?> get props => [snapshot, connection];
 }
 
-/// Keeps the prices screen up to date without the user doing anything:
-/// shows the cached snapshot first, then follows the live socket and
-/// reconnects by itself when the connection drops.
 class PricesCubit extends Cubit<PricesState> {
   PricesCubit(
     this._repository, {
@@ -53,7 +48,6 @@ class PricesCubit extends Cubit<PricesState> {
     _connect();
   }
 
-  /// Manual retry, for the button shown while offline.
   void retryNow() {
     _retryTimer?.cancel();
     _retryDelay = minRetry;
@@ -79,14 +73,11 @@ class PricesCubit extends Cubit<PricesState> {
     if (isClosed) return;
     emit(state.copyWith(connection: Connection.offline));
 
-    // The socket may be blocked while plain HTTP still works.
     try {
       final snapshot = await _repository.fetch();
       if (isClosed) return;
       emit(state.copyWith(snapshot: snapshot));
-    } catch (_) {
-      // Still offline; the cached snapshot stays on screen.
-    }
+    } catch (_) {}
 
     if (isClosed) return;
     _retryTimer?.cancel();
