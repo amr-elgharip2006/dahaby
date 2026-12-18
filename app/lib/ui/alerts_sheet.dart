@@ -8,8 +8,6 @@ import 'common.dart';
 import 'l10n.dart';
 import 'theme.dart';
 
-/// "Tell me when the price goes above / below …" for one asset, with the
-/// alerts already set for it.
 Future<void> showAlertsSheet(BuildContext context, String assetId) {
   final push = context.read<PushRepository>();
   final prices = context.read<PricesCubit>();
@@ -43,7 +41,6 @@ class _AlertsSheetState extends State<_AlertsSheet> {
   String? _error;
   List<PriceAlert>? _alerts;
 
-  /// The price alerts watch: the buy price, or the reference price.
   double? get _now {
     final q = context.read<PricesCubit>().state.snapshot?.quote(widget.assetId);
     return q?.buy ?? q?.ref;
@@ -177,7 +174,6 @@ class _AlertsSheetState extends State<_AlertsSheet> {
   }
 }
 
-/// The alerts already set, or a spinner while they load.
 class _AlertList extends StatelessWidget {
   const _AlertList({super.key, required this.alerts, required this.onDelete});
 
@@ -240,7 +236,6 @@ class _SheetTitle extends StatelessWidget {
   }
 }
 
-/// A line of muted text.
 class _Hint extends StatelessWidget {
   const _Hint(this.text, {super.key, this.small = false, this.center = false});
 
