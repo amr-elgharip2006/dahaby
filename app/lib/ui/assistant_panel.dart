@@ -1,7 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 
 import '../data/assets.dart';
 import '../data/assistant_repository.dart';
@@ -9,6 +10,7 @@ import '../data/portfolio.dart';
 import '../logic/assistant_cubit.dart';
 import '../logic/portfolio_cubit.dart';
 import 'common.dart';
+import 'assistant_avatar.dart';
 import 'theme.dart';
 
 const _suggestions = [
@@ -89,7 +91,7 @@ class _AssistantBubbleState extends State<AssistantBubble>
   static const _size = 58.0;
 
   /// Distance from the bottom edge, and which side the bubble rests on.
-  double _bottom = 92;
+  double _bottom = 100;
   bool _left = true;
   Offset? _drag;
 
@@ -200,7 +202,6 @@ class _BubbleFace extends StatelessWidget {
             height: size,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: Brand.goldGradient,
               border: Border.all(color: Colors.white, width: 2.5),
               boxShadow: [
                 BoxShadow(
@@ -210,10 +211,11 @@ class _BubbleFace extends StatelessWidget {
                 ),
               ],
             ),
-            child: const Icon(
-              LucideIcons600.sparkles,
-              color: Brand.ink,
-              size: 28,
+            child: Builder(
+              builder: (context) => AssistantAvatar(
+                size: size - 5,
+                thinking: context.select((AssistantCubit c) => c.state.sending),
+              ),
             ),
           ),
           PositionedDirectional(
@@ -386,18 +388,9 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: Brand.goldGradient,
-            ),
-            child: const Icon(
-              LucideIcons600.sparkles,
-              color: Brand.ink,
-              size: 22,
-            ),
+          AssistantAvatar(
+            size: 44,
+            thinking: context.select((AssistantCubit c) => c.state.sending),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -410,10 +403,18 @@ class _Header extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                Text(
-                  'مساعد ذكي شايف الأسعار ومحفظتك',
-                  style: text.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  child: Text(
+                    context.select((AssistantCubit c) => c.state.sending)
+                        ? 'بيشتغل على طلبك...'
+                        : 'وكيل ذكي شايف الأسعار ومحفظتك',
+                    key: ValueKey(
+                      context.select((AssistantCubit c) => c.state.sending),
+                    ),
+                    style: text.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ],
@@ -448,6 +449,8 @@ class _Welcome extends StatelessWidget {
       controller: scroll,
       padding: const EdgeInsets.all(20),
       children: [
+        const Center(child: AssistantAvatar(size: 84)),
+        const SizedBox(height: 14),
         Text(
           'أهلاً، أنا دهبي',
           style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
@@ -481,20 +484,60 @@ class _Welcome extends StatelessWidget {
   }
 }
 
-class _Typing extends StatelessWidget {
+class _Typing extends StatefulWidget {
   const _Typing();
 
   @override
+  State<_Typing> createState() => _TypingState();
+}
+
+/// The avatar thinking, with a line that walks through what an agent does.
+class _TypingState extends State<_Typing> {
+  static const _lines = [
+    'بيقرا سؤالك...',
+    'بيشوف الأسعار دلوقتي...',
+    'بيراجع محفظتك...',
+    'بيحسب...',
+    'بيكتب الرد...',
+  ];
+  int _i = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 1600), (_) {
+      if (_i < _lines.length - 1) setState(() => _i++);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return const Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Padding(
-        padding: EdgeInsets.all(12),
-        child: SizedBox(
-          width: 22,
-          height: 22,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          const AssistantAvatar(size: 30, thinking: true),
+          const SizedBox(width: 10),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            child: Text(
+              _lines[_i],
+              key: ValueKey(_i),
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -521,6 +564,19 @@ class _Bubble extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (!user)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 2),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const AssistantAvatar(size: 24),
+                    for (final step in entry.steps) _StepChip(step),
+                  ],
+                ),
+              ),
             Container(
               margin: const EdgeInsets.symmetric(vertical: 4),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -657,4 +713,50 @@ class _Status extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 10),
     child: Text(text, style: Theme.of(context).textTheme.labelLarge),
   );
+}
+
+/// One thing the agent did, like "شاف الأسعار".
+class _StepChip extends StatelessWidget {
+  const _StepChip(this.tool);
+
+  final String tool;
+
+  static (IconData, String) describe(String tool) => switch (tool) {
+    'get_prices' => (LucideIcons.chartCandlestick, 'شاف الأسعار'),
+    'get_price_history' => (LucideIcons.chartSpline, 'راجع التاريخ'),
+    'get_portfolio' => (LucideIcons.wallet, 'فتح محفظتك'),
+    'convert' => (LucideIcons.arrowLeftRight, 'حوّل العملة'),
+    'propose_add_holding' => (LucideIcons.plus, 'جهّز إضافة'),
+    'propose_update_holding' => (LucideIcons.pencil, 'جهّز تعديل'),
+    'propose_remove_holding' => (LucideIcons.trash2, 'جهّز حذف'),
+    _ => (LucideIcons.wrench, tool),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (icon, label) = describe(tool);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: scheme.onPrimaryContainer),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: scheme.onPrimaryContainer,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

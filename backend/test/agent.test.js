@@ -41,6 +41,7 @@ test('runs tools and returns portfolio changes as proposals', async () => {
   });
 
   assert.equal(result.text, 'جهزت لك التعديل، أكده من التطبيق.');
+  assert.deepEqual(result.steps, ['get_portfolio', 'propose_add_holding', 'propose_remove_holding']);
   assert.deepEqual(result.actions, [
     {
       id: 'p1',

@@ -2,8 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dio/dio.dart';
+import 'package:dahaby/data/api.dart';
+import 'package:dahaby/data/auth_repository.dart';
 import 'package:dahaby/data/price_repository.dart';
 import 'package:dahaby/data/price_snapshot.dart';
+import 'package:dahaby/logic/auth_cubit.dart';
 import 'package:dahaby/logic/prices_cubit.dart';
 import 'package:dahaby/logic/spark_cubit.dart';
 import 'package:dahaby/ui/market_screen.dart';
@@ -206,6 +210,14 @@ void main() {
       final spark = SparkCubit(repo);
       addTearDown(cubit.close);
       addTearDown(spark.close);
+      final auth = AuthCubit(AuthRepository(Dio(), MemoryTokenStore()))
+        ..emit(
+          const AuthState(
+            status: AuthStatus.signedIn,
+            user: User(id: 'u', email: 'amr@example.com', name: 'عمرو'),
+          ),
+        );
+      addTearDown(auth.close);
       await spark.load();
       await tester.pumpWidget(
         MaterialApp(
@@ -216,6 +228,7 @@ void main() {
               providers: [
                 BlocProvider.value(value: cubit),
                 BlocProvider.value(value: spark),
+                BlocProvider.value(value: auth),
               ],
               child: const MarketScreen(),
             ),

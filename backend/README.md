@@ -25,6 +25,7 @@ npm test
 | `ANTHROPIC_API_KEY` | — | مفتاح Claude API. مكانه السيرفر بس، أبداً مش في الريبو ولا في التطبيق |
 | `CLAUDE_MODEL` | `claude-opus-5-5` | الموديل اللي المساعد بيستخدمه |
 | `CLAUDE_EFFORT` | `medium` | `low` أرخص وأسرع، `high` أدق وأغلى |
+| `ADMIN_EMAILS` | — | إيميلات الأدمن (بفاصلة). الحساب ده يقدر يفتح `/admin` |
 | `APP_KEY` | — | لو اتحط، طلبات المساعد لازم تبعته في header اسمه `x-app-key` |
 | `AI_PER_CLIENT_HOURLY` | `20` | أقصى عدد أسئلة للمساعد لكل مستخدم في الساعة |
 | `AI_DAILY_LIMIT` | `300` | أقصى عدد أسئلة لكل المستخدمين مع بعض في اليوم، عشان الفاتورة ما تجريش |
@@ -43,6 +44,13 @@ npm test
 | `GET /history?asset=gold21&days=30` | تاريخ يومي لأصل |
 | `GET /spark?days=30` | قيمة كل الأصول يوم بيوم، للرسومات الصغيرة في قايمة السوق |
 | `WS /ws` | نفس `/prices`، بيوصل أول ما سعر يتغير |
+| `POST /auth/register` | `{name, email, password}` ← `{user, token}` |
+| `POST /auth/login` | `{email, password}` ← `{user, token}` |
+| `POST /auth/logout` | بيقفل الـ token ده |
+| `GET /me` · `DELETE /me` | الحساب الحالي، ومسحه هو ومحفظته |
+| `GET /portfolio` · `PUT /portfolio` | محفظة المستخدم على السيرفر `{holdings}` |
+| `GET /admin` | لوحة الأدمن (صفحة ويب) |
+| `GET /api/admin/overview` · `/api/admin/users` | أرقام اللوحة والمستخدمين (أدمن بس) |
 | `POST /ai/agent` | `{messages, portfolio}` ← `{text, actions}` |
 | `POST /ai/summary` | `{portfolio}` ← ملخص للسوق والمحفظة |
 
@@ -57,6 +65,10 @@ npm test
 المحفظة متخزنة على الموبايل بس. التطبيق بيبعتها مع كل سؤال، والسيرفر ما بيحفظهاش.
 
 الطلبات لـ Claude فيها `fallbacks: "default"`: لو الموديل رفض سؤال لأسباب أمان، الـ API بيجرب موديل بديل لوحده. ولو الكل رفض، التطبيق بيعرض رسالة بدل الإجابة.
+
+## الرفع على سيرفر
+
+شوف [docs/DEPLOY.md](../docs/DEPLOY.md): VPS بـ Docker و Caddy، أو على جهازك.
 
 ## الرفع على Hostinger
 

@@ -1,0 +1,14 @@
+# The API, the WebSocket and the admin dashboard.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy backend:8080
+}
+
+# The web version of the app (optional). Build it first with
+#   flutter build web --dart-define=BACKEND_URL=https://<DOMAIN>
+{$APP_DOMAIN:app.localhost} {
+	encode zstd gzip
+	root * /srv/web
+	try_files {path} /index.html
+	file_server
+}

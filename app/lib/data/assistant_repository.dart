@@ -65,9 +65,12 @@ class Proposal extends Equatable {
 }
 
 class AgentReply {
-  const AgentReply(this.text, this.proposals);
+  const AgentReply(this.text, this.proposals, [this.steps = const []]);
   final String text;
   final List<Proposal> proposals;
+
+  /// The tools the agent used, in order (get_prices, convert, ...).
+  final List<String> steps;
 }
 
 /// A message in the conversation sent to the backend.
@@ -138,10 +141,19 @@ class AssistantRepository {
         throw const AssistantException('رد غير متوقع من السيرفر.');
       }
       final actions = data['actions'];
-      return AgentReply(text, [
-        if (actions is List)
-          for (final p in actions.map(Proposal.fromJson)) ?p,
-      ]);
+      final steps = data['steps'];
+      return AgentReply(
+        text,
+        [
+          if (actions is List)
+            for (final p in actions.map(Proposal.fromJson)) ?p,
+        ],
+        [
+          if (steps is List)
+            for (final s in steps)
+              if (s is String) s,
+        ],
+      );
     } on DioException catch (e) {
       throw AssistantException(_messageFor(e));
     }

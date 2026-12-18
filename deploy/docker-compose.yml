@@ -1,0 +1,40 @@
+# Dahaby on one server: the backend, and Caddy in front of it for HTTPS.
+#
+#   cp .env.example .env    # then fill it in
+#   docker compose up -d --build
+#
+# Caddy gets and renews the HTTPS certificate for DOMAIN by itself.
+services:
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      PORT: "8080"
+    volumes:
+      - dahaby-data:/data
+    # Only Caddy (and this machine) can reach it directly.
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../app/build/web:/srv/web:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  dahaby-data:
+  caddy-data:
+  caddy-config:

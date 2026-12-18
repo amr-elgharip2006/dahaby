@@ -105,7 +105,15 @@ export class DahabyAgent {
 
   async run({ messages, portfolio }) {
     const actions = [];
-    const tools = this.buildTools({ portfolio, actions });
+    // Which tools the agent used, in order, so the app can show its steps.
+    const steps = [];
+    const tools = this.buildTools({ portfolio, actions }).map((tool) => ({
+      ...tool,
+      run: (...args) => {
+        if (steps.at(-1) !== tool.name) steps.push(tool.name);
+        return tool.run(...args);
+      },
+    }));
     const useFallbacks = FALLBACK_MODELS.has(this.model);
 
     let final;
@@ -141,7 +149,7 @@ export class DahabyAgent {
       this.log(`agent ended without text (stop_reason: ${final.stop_reason})`);
       throw new AgentError(502, 'the assistant returned no answer, try again');
     }
-    return { text, actions };
+    return { text, actions, steps };
   }
 
   toAgentError(e) {
