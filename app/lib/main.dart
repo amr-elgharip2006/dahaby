@@ -37,14 +37,10 @@ Future<void> main() async {
     SharedPreferences.getInstance(),
     loadDeviceName(),
   ]);
-  // The sign-in token, the theme and the language are saved with
-  // shared_preferences, so they are still there after the app is closed.
   final prefs = results.first as SharedPreferences;
   final tokens = PrefsTokenStore(prefs);
   final api = apiDio(tokens);
 
-  // The copy of the server's data: SQLite on the phone; shared_preferences
-  // in the browser, where SQLite is not available.
   final SnapshotCache snapshot;
   final HoldingsCache holdings;
   PriceArchive? archive;
@@ -68,13 +64,10 @@ Future<void> main() async {
       repository: PriceRepository(cache: snapshot, archive: archive),
       portfolioStore: SyncedPortfolioStore(holdings, api),
       settingsStore: PrefsSettingsStore(prefs),
-      // The agent may call several tools before it answers.
       assistant: AssistantRepository(
         dio: apiDio(tokens, receiveTimeout: const Duration(seconds: 150)),
       ),
       auth: AuthRepository(api, tokens, profile: profile),
-      // Notifications go through Wasla (Firebase on Google phones). The
-      // browser version has none.
       push: PushRepository(api, kIsWeb ? null : WaslaChannel()),
     ),
   );
@@ -128,8 +121,6 @@ class DahabyApp extends StatelessWidget {
   }
 }
 
-/// The app itself, with go_router. The router is made once, from the
-/// [AuthCubit], so its guard can check the sign-in.
 class _RoutedApp extends StatefulWidget {
   const _RoutedApp({super.key});
 
@@ -160,7 +151,6 @@ class _RoutedAppState extends State<_RoutedApp> {
       theme: dahabyTheme(Brightness.light),
       darkTheme: dahabyTheme(Brightness.dark),
       themeMode: themeMode,
-      // The assistant floats above every page.
       builder: (context, child) => AccountWatcher(
         child: PushOpener(
           router: _router,
@@ -181,8 +171,6 @@ class _RoutedAppState extends State<_RoutedApp> {
   }
 }
 
-/// Loads the signed-in account's portfolio, and clears it and the chat on
-/// sign-out. Which page shows is go_router's job (see `router.dart`).
 class AccountWatcher extends StatelessWidget {
   const AccountWatcher({super.key, required this.child});
 
@@ -204,8 +192,6 @@ class AccountWatcher extends StatelessWidget {
   }
 }
 
-/// Shows notifications that arrive while the app is open, and opens the
-/// asset a tapped price-alert notification was about.
 class PushOpener extends StatefulWidget {
   const PushOpener({super.key, required this.router, required this.child});
 
@@ -229,7 +215,6 @@ class _PushOpenerState extends State<PushOpener> {
     _sub = push.opened.listen(_open);
     _received = push.received.listen(_show);
     push.initial().then((note) {
-      // Let sign-in finish before opening a page over it.
       if (note != null) {
         Future.delayed(const Duration(seconds: 1), () => _open(note));
       }
@@ -243,7 +228,6 @@ class _PushOpenerState extends State<PushOpener> {
     widget.router.push(AppRoutes.asset(asset));
   }
 
-  /// A banner at the top for a few seconds, like the system's own.
   void _show(PushNote note) {
     final overlay = appNavigatorKey.currentState?.overlay;
     if (overlay == null || (note.title ?? note.body ?? '').isEmpty) return;
@@ -355,7 +339,6 @@ class _PushBanner extends StatelessWidget {
   }
 }
 
-/// Keeps [AppLang] (used by code with no context) on the chosen language.
 Locale _syncLang(Locale locale) {
   AppLang.isEnglish = locale.languageCode == 'en';
   return locale;
