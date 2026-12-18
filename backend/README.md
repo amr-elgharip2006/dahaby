@@ -1,62 +1,89 @@
 # Dahaby Backend
 
-سيرفر Dart صغير. هو الوحيد اللي بيكلم المصادر الخارجية، والتطبيق بيكلمه هو بس.
+سيرفر Node.js. بيجيب أسعار الذهب والفضة والعملات من المصادر، يبعتها للتطبيق لحظياً على WebSocket، ويشغّل المساعد الذكي (agent على Claude) بالمفتاح اللي على السيرفر بس.
 
-## التشغيل
+## التشغيل محلياً
+
+محتاج Node.js 20 أو أحدث.
 
 ```bash
 cd backend
-dart pub get
-dart run bin/server.dart
+npm install
+npm start
+```
+
+السيرفر بيشتغل على `http://localhost:8080`. من غير `ANTHROPIC_API_KEY` كل حاجة بتشتغل ما عدا المساعد (بيرجع 503).
+
+```bash
+npm test
 ```
 
 ## الإعدادات (environment variables)
 
-| المتغير | الوظيفة | الافتراضي |
+| المتغير | الافتراضي | يعني إيه |
 |---|---|---|
-| `PORT` | البورت | `8080` |
-| `ANTHROPIC_API_KEY` | مفتاح Claude. من غيره مسارات الـ AI بترجع 503 | — |
-| `CLAUDE_MODEL` | الموديل | `claude-opus-5-5` |
-| `GLOBAL_POLL_SECONDS` | كل كام ثانية نسأل عن السعر العالمي (أقل حاجة 5) | `15` |
+| `ANTHROPIC_API_KEY` | — | مفتاح Claude API. مكانه السيرفر بس، أبداً مش في الريبو ولا في التطبيق |
+| `CLAUDE_MODEL` | `claude-opus-5-5` | الموديل اللي المساعد بيستخدمه |
+| `CLAUDE_EFFORT` | `medium` | `low` أرخص وأسرع، `high` أدق وأغلى |
+| `ADMIN_EMAILS` | — | إيميلات الأدمن (بفاصلة). الحساب ده يقدر يفتح `/admin` |
+| `APP_KEY` | — | لو اتحط، طلبات المساعد لازم تبعته في header اسمه `x-app-key` |
+| `AI_PER_CLIENT_HOURLY` | `20` | أقصى عدد أسئلة للمساعد لكل مستخدم في الساعة |
+| `AI_DAILY_LIMIT` | `300` | أقصى عدد أسئلة لكل المستخدمين مع بعض في اليوم، عشان الفاتورة ما تجريش |
+| `TRUST_PROXY` | `1` | عدد الـ proxies قدام السيرفر (Hostinger عنده واحد) |
+| `DATA_DIR` | `./data` | مكان ملف تاريخ الأسعار |
+| `PORT` | `8080` | Hostinger بيحطه لوحده |
+| `GLOBAL_POLL_SECONDS` | `15` | كل قد إيه نسأل عن السعر العالمي |
 
-المفتاح بيتحط في الـ environment على السيرفر بس. ما يتكتبش في الكود وما يترفعش على الريبو.
+## الـ API
 
-## المسارات
-
-| المسار | الوظيفة |
+| الطلب | بيرجع إيه |
 |---|---|
-| `GET /health` | حالة السيرفر |
-| `GET /prices` | آخر أسعار |
-| `GET /history?asset=gold21` | تاريخ 30 يوم. القيم: `gold24` `gold21` `gold18` `goldPound` `silver` `usd` |
-| `GET /ws` | WebSocket: بيبعت الأسعار عند الاتصال، وبعدها كل ما رقم يتغير |
-| `POST /ai/summary` | ملخص للسوق والمحفظة. الجسم: `{"portfolio": ...}` |
-| `POST /ai/chat` | شات. الجسم: `{"messages": [{"role": "user", "content": "..."}], "portfolio": ...}` |
+| `GET /health` | السيرفر شغال؟ فيه أسعار؟ المساعد شغال؟ |
+| `GET /assets` | كل الأصول: ذهب 24/21/18، الجنيه الذهب، فضة 999/925، و13 عملة |
+| `GET /prices` | آخر أسعار: لكل أصل `buy` (تدفع كام لو اشتريت) و`sell` (تاخد كام لو بعت) و`ref` (العالمي أو الرسمي) و`prev` (قفل امبارح) |
+| `GET /history?asset=gold21&days=30` | تاريخ يومي لأصل |
+| `GET /spark?days=30` | قيمة كل الأصول يوم بيوم، للرسومات الصغيرة في قايمة السوق |
+| `WS /ws` | نفس `/prices`، بيوصل أول ما سعر يتغير |
+| `POST /auth/register` | `{name, email, password}` ← `{user, token}` |
+| `POST /auth/login` | `{email, password}` ← `{user, token}` |
+| `POST /auth/logout` | بيقفل الـ token ده |
+| `GET /me` · `DELETE /me` | الحساب الحالي، ومسحه هو ومحفظته |
+| `GET /portfolio` · `PUT /portfolio` | محفظة المستخدم على السيرفر `{holdings}` |
+| `GET /admin` | لوحة الأدمن (صفحة ويب) |
+| `GET /api/admin/overview` · `/api/admin/users` | أرقام اللوحة والمستخدمين (أدمن بس) |
+| `POST /ai/agent` | `{messages, portfolio}` ← `{text, actions}` |
+| `POST /ai/summary` | `{portfolio}` ← ملخص للسوق والمحفظة |
 
-مسارات الـ AI عليها حد 20 طلب في الساعة لكل عنوان IP.
+### المساعد (agent)
 
-### شكل رسالة الأسعار
+كل سؤال بيشغّل Claude ومعاه أدوات:
 
-```json
-{
-  "updatedAt": "2026-11-21T10:48:55Z",
-  "usdEgp": 53.81,
-  "global": {
-    "goldOunceUsd": 3539.0, "silverOunceUsd": 41.08,
-    "gold24": 6122.58, "gold21": 5357.26, "gold18": 4591.93, "silver": 71.07,
-    "asOf": "2026-11-21T10:48:38Z"
-  },
-  "local": {
-    "gold21": {"buy": 5450, "sell": 5442.17},
-    "asOf": "2026-11-21T10:00:00Z"
-  }
-}
-```
+- `get_prices` و `get_price_history` و `convert`: الأسعار والتاريخ والتحويل بين أي أصلين، والسيرفر هو اللي بيحسب، عشان المساعد ما يخمّنش أرقام.
+- `get_portfolio`: محفظة المستخدم متقيّمة بأسعار النهارده.
+- `propose_add_holding` و `propose_update_holding` و `propose_remove_holding`: المساعد بيقترح تعديل في المحفظة، والتطبيق بيعرضه للمستخدم يأكده أو يتجاهله. السيرفر ما بيغيّرش حاجة لوحده.
 
-- `global`: السعر العالمي محوّل لجنيه للجرام.
-- `local`: سعر السوق المصري. `buy` اللي بتدفعه لما تشتري، و`sell` اللي بتاخده لما تبيع.
+المحفظة متخزنة على الموبايل بس. التطبيق بيبعتها مع كل سؤال، والسيرفر ما بيحفظهاش.
 
-## الاختبارات
+الطلبات لـ Claude فيها `fallbacks: "default"`: لو الموديل رفض سؤال لأسباب أمان، الـ API بيجرب موديل بديل لوحده. ولو الكل رفض، التطبيق بيعرض رسالة بدل الإجابة.
 
-```bash
-dart test
-```
+## الرفع على سيرفر
+
+شوف [docs/DEPLOY.md](../docs/DEPLOY.md): VPS بـ Docker و Caddy، أو على جهازك.
+
+## الرفع على Hostinger
+
+Node.js بيشتغل على باقات **Business** و **Cloud** (مش Premium ولا Single).
+
+1. من hPanel: Websites ← Add website ← Node.js app، واختار الريبو ده وفولدر `backend`، أو ارفع zip من غير `node_modules`.
+2. الإعدادات: Node 20 أو أحدث، entry file `src/index.js`، start command `npm start`.
+3. في Environment variables ضيف `ANTHROPIC_API_KEY` بنفسك من hPanel. المفتاح ما يتكتبش في الشات ولا في الريبو.
+4. افتح `https://الدومين/health` واتأكد إن `hasPrices` و `assistant` الاتنين `true`.
+5. ابني التطبيق على الدومين:
+
+   ```bash
+   flutter build apk --dart-define=BACKEND_URL=https://الدومين
+   ```
+
+لو الـ WebSocket ما اشتغلش ورا الـ proxy بتاع Hostinger، التطبيق بيرجع لوحده يسحب `GET /prices` بشكل دوري، فالأسعار بتفضل توصل.
+
+ملف التاريخ (`data/history.json`) ممكن يتمسح مع إعادة الرفع. لو عايزين نحافظ عليه، الخطوة الجاية إننا ننقله لقاعدة MySQL من Hostinger.

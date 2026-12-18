@@ -17,3 +17,7 @@ Uri get pricesSocketUri {
     path: '/ws',
   );
 }
+
+/// Optional key the backend checks on assistant calls (its APP_KEY).
+///   flutter run --dart-define=APP_KEY=...
+const String appKey = String.fromEnvironment('APP_KEY');

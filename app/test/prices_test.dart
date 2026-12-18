@@ -2,10 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dio/dio.dart';
+import 'package:dahaby/data/api.dart';
+import 'package:dahaby/data/auth_repository.dart';
 import 'package:dahaby/data/price_repository.dart';
 import 'package:dahaby/data/price_snapshot.dart';
+import 'package:dahaby/logic/auth_cubit.dart';
 import 'package:dahaby/logic/prices_cubit.dart';
-import 'package:dahaby/ui/prices_screen.dart';
+import 'package:dahaby/logic/spark_cubit.dart';
+import 'package:dahaby/ui/market_screen.dart';
+import 'package:dahaby/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,19 +30,18 @@ class _MemoryCache implements SnapshotCache {
 Map<String, dynamic> _json({double gold21 = 5357.26}) => {
   'updatedAt': '2026-11-21T10:48:55.000Z',
   'usdEgp': 53.81,
-  'global': {
+  'world': {
     'goldOunceUsd': 3539.0,
     'silverOunceUsd': 41.08,
-    'gold24': 6122.58,
-    'gold21': gold21,
-    'gold18': 4591.93,
-    'silver': 71.07,
     'asOf': '2026-11-21T10:48:38.000Z',
   },
-  'local': {
-    'gold21': {'buy': 5450, 'sell': 5442.17},
-    'goldPound': {'buy': 43600, 'sell': 43567},
-    'asOf': '2026-11-21T10:00:00.000Z',
+  'localAsOf': '2026-11-21T10:00:00.000Z',
+  'assets': {
+    'gold21': {'buy': 5450, 'sell': 5442.17, 'ref': gold21, 'prev': 5469.52},
+    'goldPound': {'buy': 43600, 'sell': 43567, 'ref': 42858.08},
+    'USD': {'buy': 54.1, 'sell': 53.6, 'ref': 53.81},
+    'KWD': {'buy': 175, 'sell': 172, 'ref': null},
+    'EUR': {'buy': null, 'sell': null, 'ref': null},
   },
 };
 
@@ -48,16 +53,38 @@ void main() {
     test('parses the backend message', () {
       final s = _snap();
       expect(s.usdEgp, 53.81);
-      expect(s.global!.gold21, 5357.26);
-      expect(s.local!.gold21, const Quote(buy: 5450, sell: 5442.17));
-      expect(s.local!.gold24, isNull);
-      expect(s.local!.asOf, DateTime.utc(2026, 11, 21, 10));
+      expect(s.world!.goldOunceUsd, 3539.0);
+      expect(
+        s.quote('gold21'),
+        const Quote(buy: 5450, sell: 5442.17, ref: 5357.26, prev: 5469.52),
+      );
+      expect(s.quote('KWD')!.value, 172);
+      expect(s.quote('gold24'), isNull);
+      // An asset with no number at all is dropped.
+      expect(s.quote('EUR'), isNull);
+      expect(s.localAsOf, DateTime.utc(2026, 11, 21, 10));
     });
 
-    test('tolerates a missing global block', () {
-      final s = PriceSnapshot.fromJson({..._json(), 'global': null});
-      expect(s.global, isNull);
-      expect(s.local, isNotNull);
+    test('a quote is worth the sell price, else the reference', () {
+      expect(const Quote(buy: 2, sell: 1, ref: 3).value, 1);
+      expect(const Quote(ref: 3).value, 3);
+    });
+
+    test('today\'s change is measured against yesterday\'s close', () {
+      const q = Quote(sell: 102, prev: 100);
+      expect(q.change, 2);
+      expect(q.changePct, 2);
+      expect(const Quote(sell: 102).change, isNull);
+      expect(const Quote(ref: 50, prev: 0).changePct, isNull);
+    });
+
+    test('tolerates missing blocks and old cached snapshots', () {
+      final s = PriceSnapshot.fromJson({
+        'updatedAt': '2026-11-21T10:48:55.000Z',
+        'global': {'gold21': 1},
+      });
+      expect(s.world, isNull);
+      expect(s.assets, isEmpty);
     });
 
     test('rejects a message without a timestamp', () {
@@ -166,34 +193,83 @@ void main() {
     });
   });
 
-  group('PricesScreen', () {
+  group('MarketScreen', () {
     Future<void> pump(WidgetTester tester, PricesState state) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
       final repo = _MockRepository();
+      when(() => repo.spark()).thenAnswer(
+        (_) async => {
+          'gold21': [5300.0, 5350.0, 5442.17],
+        },
+      );
       final cubit = PricesCubit(repo)..emit(state);
+      final spark = SparkCubit(repo);
       addTearDown(cubit.close);
+      addTearDown(spark.close);
+      final auth = AuthCubit(AuthRepository(Dio(), MemoryTokenStore()))
+        ..emit(
+          const AuthState(
+            status: AuthStatus.signedIn,
+            user: User(id: 'u', email: 'amr@example.com', name: 'عمرو'),
+          ),
+        );
+      addTearDown(auth.close);
+      await spark.load();
       await tester.pumpWidget(
         MaterialApp(
+          theme: dahabyTheme(Brightness.light),
           home: Directionality(
             textDirection: TextDirection.rtl,
-            child: BlocProvider.value(
-              value: cubit,
-              child: const PricesScreen(),
+            child: MultiBlocProvider(
+              providers: [
+                BlocProvider.value(value: cubit),
+                BlocProvider.value(value: spark),
+                BlocProvider.value(value: auth),
+              ],
+              child: const MarketScreen(),
             ),
           ),
         ),
       );
     }
 
-    testWidgets('shows live prices', (tester) async {
+    testWidgets('shows the board with live prices and moves', (tester) async {
       await pump(
         tester,
         PricesState(snapshot: _snap(), connection: Connection.live),
       );
       expect(find.text('مباشر'), findsOneWidget);
-      expect(find.text('5,357.26'), findsNWidgets(2)); // hero + row
-      expect(find.text('5,450.00'), findsOneWidget);
-      expect(find.text('43,567.00'), findsOneWidget);
-      expect(find.textContaining('غير محدث'), findsNothing);
+      // 21K sells for 5,442 on the hero card, the ticker and its row.
+      expect(find.text('5,442'), findsWidgets);
+      expect(find.text('-0.50%'), findsWidgets); // vs yesterday's 5,469.52
+      expect(find.text('43,567'), findsWidgets); // gold pound
+      expect(find.text('53.60'), findsWidgets); // the dollar
+      expect(find.text('دينار كويتي'), findsOneWidget);
+      expect(find.text('يورو'), findsNothing);
+      expect(find.textContaining('آخر أسعار وصلت'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.textContaining('Daleelak'),
+        200,
+        scrollable: find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        ),
+      );
+      expect(find.textContaining('Daleelak'), findsOneWidget);
+    });
+
+    testWidgets('filters by kind', (tester) async {
+      await pump(
+        tester,
+        PricesState(snapshot: _snap(), connection: Connection.live),
+      );
+      await tester.tap(find.text('عملات'));
+      await tester.pump();
+      expect(find.text('دينار كويتي'), findsOneWidget);
+      expect(find.text('ذهب عيار 21'), findsNothing);
     });
 
     testWidgets('marks cached prices as stale', (tester) async {
@@ -201,8 +277,8 @@ void main() {
         tester,
         PricesState(snapshot: _snap(), connection: Connection.offline),
       );
-      expect(find.text('غير متصل'), findsOneWidget);
-      expect(find.textContaining('غير محدث'), findsOneWidget);
+      expect(find.text('مفيش نت'), findsOneWidget);
+      expect(find.textContaining('آخر أسعار وصلت'), findsOneWidget);
     });
 
     testWidgets('shows a retry screen with no data', (tester) async {

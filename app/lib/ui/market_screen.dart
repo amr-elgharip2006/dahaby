@@ -1,0 +1,598 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart' hide TextDirection;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../data/assets.dart';
+import '../data/price_snapshot.dart';
+import '../logic/prices_cubit.dart';
+import '../logic/spark_cubit.dart';
+import 'account_sheet.dart';
+import 'asset_icon.dart';
+import 'asset_screen.dart';
+import 'common.dart';
+import 'logo.dart';
+import 'theme.dart';
+import 'theme_toggle.dart';
+import 'ticker_tape.dart';
+
+final _time = DateFormat('h:mm a', 'en_US');
+
+/// What the ticker shows, in order.
+const _tickerIds = [
+  'gold21',
+  'USD',
+  'gold24',
+  'goldPound',
+  'EUR',
+  'gold18',
+  'silver999',
+  'SAR',
+  'GBP',
+  'AED',
+  'KWD',
+];
+
+/// السوق: every price on one board, with today's move and the last 30 days.
+class MarketScreen extends StatefulWidget {
+  const MarketScreen({super.key});
+
+  @override
+  State<MarketScreen> createState() => _MarketScreenState();
+}
+
+class _MarketScreenState extends State<MarketScreen> {
+  AssetKind? _filter;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<PricesCubit>().state;
+    final snapshot = state.snapshot;
+    if (snapshot == null) {
+      return Scaffold(
+        appBar: _appBar(context, state.connection),
+        body: state.connection == Connection.offline
+            ? const _NoData()
+            : const Center(child: CircularProgressIndicator()),
+      );
+    }
+    final spark = context.watch<SparkCubit>().state;
+    final shown = [
+      for (final a in assets)
+        if ((_filter == null || a.kind == _filter) &&
+            snapshot.quote(a.id) != null)
+          a,
+    ];
+    final world = snapshot.world;
+
+    return Scaffold(
+      appBar: _appBar(context, state.connection),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          context.read<PricesCubit>().retryNow();
+          await context.read<SparkCubit>().load();
+        },
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: TickerTape(
+                items: [
+                  if (world != null)
+                    TickerItem('أونصة الذهب', world.goldOunceUsd, unit: r' $'),
+                  for (final id in _tickerIds)
+                    if (snapshot.quote(id) case final q?)
+                      TickerItem(shortName(id), q.value, pct: q.changePct),
+                  if (world != null)
+                    TickerItem(
+                      'أونصة الفضة',
+                      world.silverOunceUsd,
+                      unit: r' $',
+                    ),
+                ],
+              ),
+            ),
+            if (state.isStale) const SliverToBoxAdapter(child: _StaleBanner()),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: Row(
+                  children: [
+                    for (final id in const ['gold21', 'USD']) ...[
+                      if (id != 'gold21') const SizedBox(width: 12),
+                      Expanded(
+                        child: _HeroCard(
+                          assetId: id,
+                          quote: snapshot.quote(id),
+                          spark: spark[id] ?? const [],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (world != null)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                sliver: SliverToBoxAdapter(child: _WorldStrip(world)),
+              ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+              sliver: SliverToBoxAdapter(
+                child: _Filters(
+                  value: _filter,
+                  onChanged: (k) => setState(() => _filter = k),
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverToBoxAdapter(
+                child: Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: [
+                      const _BoardHeader(),
+                      for (var i = 0; i < shown.length; i++) ...[
+                        if (i > 0)
+                          Divider(
+                            height: 1,
+                            indent: 16,
+                            endIndent: 16,
+                            color: MarketColors.of(context).line,
+                          ),
+                        _BoardRow(
+                          asset: shown[i],
+                          quote: snapshot.quote(shown[i].id)!,
+                          spark: spark[shown[i].id] ?? const [],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
+              sliver: SliverToBoxAdapter(child: _Footer(snapshot)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _appBar(BuildContext context, Connection connection) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return AppBar(
+      titleSpacing: 16,
+      title: Row(
+        children: [
+          const DahabyLogo(size: 34),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'دهبي',
+                style: text.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  height: 1.1,
+                ),
+              ),
+              Text(
+                'بورصة الدهب والعملات',
+                style: text.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.2,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      actions: [
+        _ConnectionChip(connection),
+        const ThemeToggle(),
+        const AccountButton(),
+      ],
+    );
+  }
+}
+
+class _ConnectionChip extends StatelessWidget {
+  const _ConnectionChip(this.connection);
+
+  final Connection connection;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MarketColors.of(context);
+    final (label, color) = switch (connection) {
+      Connection.live => ('مباشر', colors.gain),
+      Connection.connecting => ('بيتصل', colors.flat),
+      Connection.offline => ('مفيش نت', colors.loss),
+    };
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 4, 8, 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LiveDot(color: color, pulse: connection == Connection.live),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w700,
+              fontSize: 12.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({
+    required this.assetId,
+    required this.quote,
+    required this.spark,
+  });
+
+  final String assetId;
+  final Quote? quote;
+  final List<double> spark;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final asset = assetById(assetId)!;
+    final q = quote;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => openAsset(context, assetId),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  AssetIcon(assetId, size: 34),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      shortName(assetId),
+                      style: text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(
+                  child: AnimatedNumber(
+                    value: q?.value,
+                    format: asset.isCurrency ? egp : price,
+                    style: text.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      height: 1.15,
+                    ),
+                  ),
+                ),
+              ),
+              Text(
+                asset.isCurrency ? 'جنيه للدولار · بيع' : 'جنيه للجرام · بيع',
+                style: text.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  ChangeBadge(pct: q?.changePct, dense: true),
+                  const Spacer(),
+                  Sparkline(values: spark, width: 58, height: 24),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The world ounce prices in USD and the official dollar rate.
+class _WorldStrip extends StatelessWidget {
+  const _WorldStrip(this.world);
+
+  final WorldPrices world;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    Widget cell(String label, double value) => Expanded(
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          AnimatedNumber(
+            value: value,
+            format: (v) => '\$${egp(v)}',
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          cell('أونصة الذهب عالمياً', world.goldOunceUsd),
+          Container(width: 1, height: 30, color: scheme.outlineVariant),
+          cell('أونصة الفضة عالمياً', world.silverOunceUsd),
+        ],
+      ),
+    );
+  }
+}
+
+class _Filters extends StatelessWidget {
+  const _Filters({required this.value, required this.onChanged});
+
+  final AssetKind? value;
+  final ValueChanged<AssetKind?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final options = <(AssetKind?, String)>[
+      (null, 'الكل'),
+      (AssetKind.gold, 'ذهب'),
+      (AssetKind.silver, 'فضة'),
+      (AssetKind.currency, 'عملات'),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final (kind, label) in options)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: ChoiceChip(
+                label: Text(label),
+                selected: value == kind,
+                onSelected: (_) => onChanged(kind),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BoardHeader extends StatelessWidget {
+  const _BoardHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      fontWeight: FontWeight.w600,
+    );
+    return Container(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          Expanded(child: Text('الأصل', style: style)),
+          SizedBox(
+            width: 64,
+            child: Text('30 يوم', style: style, textAlign: TextAlign.center),
+          ),
+          SizedBox(
+            width: 104,
+            child: Text(
+              'السعر · اليوم',
+              style: style,
+              textAlign: TextAlign.end,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BoardRow extends StatelessWidget {
+  const _BoardRow({
+    required this.asset,
+    required this.quote,
+    required this.spark,
+  });
+
+  final Asset asset;
+  final Quote quote;
+  final List<double> spark;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final muted = text.labelSmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+      fontFeatures: tabular,
+    );
+    final format = asset.isCurrency ? egp : price;
+    final sub = quote.buy != null && quote.sell != null
+        ? 'شراء ${format(quote.buy)} · بيع ${format(quote.sell)}'
+        : asset.isCurrency
+        ? 'السعر الرسمي'
+        : 'السعر العالمي';
+    return InkWell(
+      onTap: () => openAsset(context, asset.id),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            AssetIcon(asset.id),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    asset.nameAr,
+                    style: text.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      height: 1.25,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(sub, style: muted, overflow: TextOverflow.ellipsis),
+                ],
+              ),
+            ),
+            SizedBox(
+              width: 64,
+              child: Center(child: Sparkline(values: spark)),
+            ),
+            SizedBox(
+              width: 104,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  AnimatedNumber(
+                    value: quote.value,
+                    format: format,
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      height: 1.3,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  ChangeBadge(pct: quote.changePct, dense: true),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StaleBanner extends StatelessWidget {
+  const _StaleBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MarketColors.of(context);
+    return Container(
+      width: double.infinity,
+      color: colors.loss.withValues(alpha: 0.1),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          Icon(LucideIcons.wifiOff, size: 16, color: colors.loss),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'دي آخر أسعار وصلت، مش مباشرة دلوقتي.',
+              style: TextStyle(color: colors.loss, fontWeight: FontWeight.w600),
+            ),
+          ),
+          TextButton(
+            onPressed: context.read<PricesCubit>().retryNow,
+            child: const Text('حاول تاني'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Footer extends StatelessWidget {
+  const _Footer(this.snapshot);
+
+  final PriceSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    final local = snapshot.localAsOf;
+    return Column(
+      children: [
+        Text(
+          'السعر = اللي التاجر أو البنك بيدفعه لو بعت. التغيير مقارنة بقفل امبارح.'
+          '${local == null ? '' : '\nأسعار السوق المصري اتقرت الساعة ${_time.format(local.toLocal())}.'}',
+          style: style,
+          textAlign: TextAlign.center,
+        ),
+        TextButton(
+          onPressed: () => launchUrl(
+            Uri.parse('https://getdaleelak.com'),
+            mode: LaunchMode.externalApplication,
+          ),
+          child: const Text('أسعار السوق المصري من Daleelak'),
+        ),
+      ],
+    );
+  }
+}
+
+class _NoData extends StatelessWidget {
+  const _NoData();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              LucideIcons.wifiOff,
+              size: 56,
+              color: Theme.of(context).colorScheme.outline,
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'مش قادرين نوصل للأسعار دلوقتي.\nاتأكد إن النت شغال.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: context.read<PricesCubit>().retryNow,
+              child: const Text('حاول تاني'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
