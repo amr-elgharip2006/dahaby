@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../data/assets.dart';
 
-/// Short names for tight places: the ticker and the chart chips.
 String shortName(String assetId, {bool en = false}) => en
     ? switch (assetId) {
         'gold24' => '24K',
@@ -34,7 +33,6 @@ String shortName(String assetId, {bool en = false}) => en
         _ => assetById(assetId)?.nameAr ?? assetId,
       };
 
-/// The country whose flag stands for each currency, and its symbol.
 (String, String) _currencyFlag(String code) => switch (code) {
   'EGP' => ('EG', 'E£'),
   'USD' => ('US', r'$'),
@@ -53,8 +51,6 @@ String shortName(String assetId, {bool en = false}) => en
   _ => ('UN', code),
 };
 
-/// The picture of each asset: the country's flag for a currency, a stamped
-/// bullion bar for gold and silver, and a minted coin for the gold pound.
 class AssetIcon extends StatelessWidget {
   const AssetIcon(this.assetId, {super.key, this.size = 42});
 
@@ -101,7 +97,6 @@ class AssetIcon extends StatelessWidget {
   }
 }
 
-/// A round flag with the currency's symbol on a small tag.
 class _Flag extends StatelessWidget {
   const _Flag(this.code, {super.key, required this.size});
 
@@ -219,8 +214,6 @@ class _Bar extends StatelessWidget {
   }
 }
 
-/// A cast bullion bar: a bright top face, a sloped front with a stamped
-/// panel, darker sides, and a soft shadow under it.
 class _BarPainter extends CustomPainter {
   _BarPainter(this.colors);
 
@@ -231,7 +224,6 @@ class _BarPainter extends CustomPainter {
     final w = size.width, h = size.height;
     final rect = Offset.zero & size;
 
-    // Shadow on the table.
     canvas.drawOval(
       Rect.fromLTRB(w * 0.06, h * 0.80, w * 0.94, h * 0.96),
       Paint()
@@ -239,7 +231,6 @@ class _BarPainter extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
     );
 
-    // Front face: wider at the bottom.
     final front = Path()
       ..moveTo(w * 0.16, h * 0.30)
       ..lineTo(w * 0.84, h * 0.30)
@@ -258,7 +249,6 @@ class _BarPainter extends CustomPainter {
         ).createShader(rect),
     );
 
-    // Top face.
     final top = Path()
       ..moveTo(w * 0.24, h * 0.14)
       ..lineTo(w * 0.76, h * 0.14)
@@ -275,7 +265,6 @@ class _BarPainter extends CustomPainter {
         ).createShader(rect),
     );
 
-    // Darker side bevels.
     final side = Paint()..color = colors[2].withValues(alpha: 0.55);
     canvas.drawPath(
       Path()
@@ -296,7 +285,6 @@ class _BarPainter extends CustomPainter {
       side,
     );
 
-    // Stamped panel.
     final panel = RRect.fromRectAndRadius(
       Rect.fromLTRB(w * 0.24, h * 0.40, w * 0.76, h * 0.76),
       Radius.circular(w * 0.05),
@@ -309,7 +297,6 @@ class _BarPainter extends CustomPainter {
         ..color = colors[2].withValues(alpha: 0.5),
     );
 
-    // Shine along the top edge.
     canvas.drawLine(
       Offset(w * 0.18, h * 0.305),
       Offset(w * 0.82, h * 0.305),
@@ -323,7 +310,6 @@ class _BarPainter extends CustomPainter {
   bool shouldRepaint(_BarPainter old) => false;
 }
 
-/// The Egyptian gold pound: a minted coin with a ridged rim.
 class _Coin extends StatelessWidget {
   const _Coin({super.key});
 
@@ -371,7 +357,6 @@ class _CoinPainter extends CustomPainter {
           colors: [Color(0xFFFFF1BF), Color(0xFFE9B93A), Color(0xFFA87908)],
         ).createShader(rect),
     );
-    // Ridges on the rim.
     final ridge = Paint()
       ..color = const Color(0xFF8A6206).withValues(alpha: 0.55)
       ..strokeWidth = r * 0.04;
@@ -380,7 +365,6 @@ class _CoinPainter extends CustomPainter {
       final dir = Offset(_cos(a), _sin(a));
       canvas.drawLine(c + dir * (r * 0.86), c + dir * (r * 0.98), ridge);
     }
-    // Inner face.
     final inner = Rect.fromCircle(center: c, radius: r * 0.78);
     canvas.drawCircle(
       c,
