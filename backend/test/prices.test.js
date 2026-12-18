@@ -43,10 +43,10 @@ test('builds one snapshot from all three sources', async () => {
 
   const s = prices.snapshot;
   assert.equal(s.usdEgp, 50);
-  assert.deepEqual(s.assets.gold21, { buy: 5100, sell: 5000, ref: 4375 });
+  assert.deepEqual(s.assets.gold21, { buy: 5100, sell: 5000, ref: 4375, prev: 4990 });
   assert.equal(s.assets.EUR.ref, 100);
   // KWD is missing from er-api here, so Daleelak's official rate fills in.
-  assert.deepEqual(s.assets.KWD, { buy: 175, sell: 172, ref: 173 });
+  assert.deepEqual(s.assets.KWD, { buy: 175, sell: 172, ref: 173, prev: null });
   assert.equal(s.world.goldOunceUsd, 3110.35);
 
   // Daleelak's series is kept: buy = dealers' lowest ask, sell = highest bid.

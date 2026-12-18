@@ -86,6 +86,32 @@ export class HistoryStore {
       .map((date) => ({ date, ...all[date] }));
   }
 
+  /**
+   * The asset's value on the last recorded day before today: what the
+   * market closed at yesterday. Null when there is no earlier day.
+   */
+  previousClose(assetId) {
+    const today = this.now().toISOString().slice(0, 10);
+    const all = this.days[assetId] ?? {};
+    const before = Object.keys(all).filter((d) => d < today).sort();
+    for (let i = before.length - 1; i >= 0; i--) {
+      const v = dayValue(all[before[i]]);
+      if (v != null) return v;
+    }
+    return null;
+  }
+
+  /** The value of every asset for each of the last [days] days, oldest first. */
+  spark(assetIds, days = 30) {
+    const out = {};
+    for (const id of assetIds) {
+      out[id] = this.points(id, days)
+        .map((p) => dayValue(p))
+        .filter((v) => v != null);
+    }
+    return out;
+  }
+
   trim(assetId) {
     const days = this.days[assetId];
     const keys = Object.keys(days).sort();
@@ -93,4 +119,9 @@ export class HistoryStore {
       delete days[k];
     }
   }
+}
+
+/** What one unit was worth that day: the dealer's price, else the reference. */
+function dayValue(p) {
+  return p?.sell ?? p?.ref ?? null;
 }

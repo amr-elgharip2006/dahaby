@@ -61,6 +61,12 @@ export function buildApp({
     res.json({ asset, points: history.points(asset, days) });
   });
 
+  // Small daily series for every asset, for the sparklines in the market list.
+  app.get('/spark', (req, res) => {
+    const days = Math.min(Math.max(parseInt(req.query.days, 10) || 30, 2), 365);
+    res.json({ days, assets: history.spark(ASSETS.map((a) => a.id), days) });
+  });
+
   const assistant = (handler) => async (req, res) => {
     if (!agent) return fail(res, 503, 'the assistant is not configured');
     if (appKey && req.get('x-app-key') !== appKey) return fail(res, 401, 'unknown app');
