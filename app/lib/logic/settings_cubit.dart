@@ -2,14 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Remembers the user's choices between sessions.
 abstract class SettingsStore {
   String? read(String key);
   Future<void> write(String key, String value);
 }
 
-/// The theme and language in shared_preferences: still there after the app
-/// is closed and opened again.
 class PrefsSettingsStore implements SettingsStore {
   PrefsSettingsStore(this._prefs);
 
@@ -23,8 +20,6 @@ class PrefsSettingsStore implements SettingsStore {
       _prefs.setString('settings.$key', value);
 }
 
-/// Light, dark or follow the phone. The app opens in light mode until the
-/// user changes it.
 class SettingsCubit extends Cubit<ThemeMode> {
   SettingsCubit(this._store) : super(_parse(_store.read(_key)));
 
@@ -48,7 +43,6 @@ class SettingsCubit extends Cubit<ThemeMode> {
   }
 }
 
-/// The app's language: Arabic (the default) or English.
 class LocaleCubit extends Cubit<Locale> {
   LocaleCubit(this._store)
     : super(Locale(_store.read(_key) == 'en' ? 'en' : 'ar'));
