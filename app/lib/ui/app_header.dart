@@ -8,8 +8,6 @@ import 'logo.dart';
 import 'settings_screen.dart';
 import 'user_avatar.dart';
 
-/// The header every tab shares: the logo, the page title, the page's own
-/// buttons, and the account button that opens settings.
 class DahabyHeader extends StatelessWidget implements PreferredSizeWidget {
   const DahabyHeader({
     super.key,
@@ -71,7 +69,6 @@ class DahabyHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// The round button with the user's initial. Opens settings.
 class AccountButton extends StatelessWidget {
   const AccountButton({super.key});
 
