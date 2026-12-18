@@ -6,9 +6,6 @@ import 'l10n.dart';
 import 'logo.dart';
 import 'theme.dart';
 
-/// On a wide screen (the web build on a computer), shows the app at phone
-/// size in the middle of the page instead of stretching it like a website.
-/// On a phone it is the app as is.
 class AppFrame extends StatelessWidget {
   const AppFrame({super.key, required this.child});
 
@@ -17,7 +14,6 @@ class AppFrame extends StatelessWidget {
   static const phoneWidth = 430.0;
   static const maxPhoneHeight = 920.0;
 
-  /// Below this width the app fills the screen.
   static const wideFrom = 640.0;
 
   @override
@@ -35,7 +31,6 @@ class AppFrame extends StatelessWidget {
       color: scheme.surface,
       child: Stack(
         children: [
-          // Two soft gold lights behind the phone.
           Positioned(
             top: -160,
             right: -120,
@@ -67,8 +62,6 @@ class AppFrame extends StatelessWidget {
   }
 }
 
-/// The phone-sized box with a rounded border and a shadow. The app inside
-/// sees the box's size as its screen.
 class _PhoneShell extends StatelessWidget {
   const _PhoneShell({
     super.key,
@@ -132,7 +125,6 @@ class _Glow extends StatelessWidget {
   );
 }
 
-/// The words beside the phone on a big screen.
 class _Pitch extends StatelessWidget {
   const _Pitch({super.key});
 
@@ -173,7 +165,6 @@ class _Pitch extends StatelessWidget {
   }
 }
 
-/// Three short lines, each with an icon, on what the app does.
 class _PitchPoints extends StatelessWidget {
   const _PitchPoints({super.key});
 
@@ -222,7 +213,6 @@ class _PitchPoints extends StatelessWidget {
   }
 }
 
-/// Layla's face and a line about her.
 class _LaylaCard extends StatelessWidget {
   const _LaylaCard({super.key});
 
