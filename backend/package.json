@@ -1,0 +1,21 @@
+{
+  "name": "dahaby-backend",
+  "version": "0.2.0",
+  "description": "Dahaby backend: live gold, silver and currency prices over WebSocket, and the Claude-powered assistant agent.",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "express": "^5.3.0",
+    "ws": "^8.23.3",
+    "zod": "^4.6.7"
+  }
+}

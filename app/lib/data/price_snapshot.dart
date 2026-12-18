@@ -2,140 +2,106 @@ import 'package:equatable/equatable.dart';
 
 double? _d(Object? v) => v is num ? v.toDouble() : null;
 
-/// What you pay to buy and what you get when you sell, in EGP.
+/// Prices for one asset in EGP per unit.
+///
+/// [buy] is what you pay a dealer or bank, [sell] is what they pay you,
+/// and [ref] is the world (metals) or official (currencies) price.
 class Quote extends Equatable {
-  const Quote({this.buy, this.sell});
+  const Quote({this.buy, this.sell, this.ref});
 
   final double? buy;
   final double? sell;
+  final double? ref;
+
+  /// What one unit is worth if you sell it today.
+  double? get value => sell ?? ref;
 
   static Quote? fromJson(Object? json) {
     if (json is! Map) return null;
-    return Quote(buy: _d(json['buy']), sell: _d(json['sell']));
+    final q = Quote(
+      buy: _d(json['buy']),
+      sell: _d(json['sell']),
+      ref: _d(json['ref']),
+    );
+    return q.buy == null && q.sell == null && q.ref == null ? null : q;
   }
 
   @override
-  List<Object?> get props => [buy, sell];
+  List<Object?> get props => [buy, sell, ref];
 }
 
-/// World prices converted to EGP per gram. Updates every few seconds.
-class GlobalPrices extends Equatable {
-  const GlobalPrices({
+/// World ounce prices in USD. Update every few seconds.
+class WorldPrices extends Equatable {
+  const WorldPrices({
     required this.goldOunceUsd,
     required this.silverOunceUsd,
-    required this.gold24,
-    required this.gold21,
-    required this.gold18,
-    required this.silver,
     this.asOf,
   });
 
   final double goldOunceUsd;
   final double silverOunceUsd;
-  final double gold24;
-  final double gold21;
-  final double gold18;
-  final double silver;
   final DateTime? asOf;
 
-  static GlobalPrices? fromJson(Object? json) {
+  static WorldPrices? fromJson(Object? json) {
     if (json is! Map) return null;
-    final values = [
-      for (final k in const [
-        'goldOunceUsd',
-        'silverOunceUsd',
-        'gold24',
-        'gold21',
-        'gold18',
-        'silver',
-      ])
-        _d(json[k]),
-    ];
-    if (values.contains(null)) return null;
-    return GlobalPrices(
-      goldOunceUsd: values[0]!,
-      silverOunceUsd: values[1]!,
-      gold24: values[2]!,
-      gold21: values[3]!,
-      gold18: values[4]!,
-      silver: values[5]!,
+    final gold = _d(json['goldOunceUsd']);
+    final silver = _d(json['silverOunceUsd']);
+    if (gold == null || silver == null) return null;
+    return WorldPrices(
+      goldOunceUsd: gold,
+      silverOunceUsd: silver,
       asOf: DateTime.tryParse('${json['asOf']}'),
     );
   }
 
   @override
-  List<Object?> get props => [
-    goldOunceUsd,
-    silverOunceUsd,
-    gold24,
-    gold21,
-    gold18,
-    silver,
-    asOf,
-  ];
+  List<Object?> get props => [goldOunceUsd, silverOunceUsd, asOf];
 }
 
-/// Egyptian market prices in EGP. Changes about once an hour.
-class LocalPrices extends Equatable {
-  const LocalPrices({
-    this.gold24,
-    this.gold21,
-    this.gold18,
-    this.goldPound,
-    this.silver,
-    this.asOf,
-  });
-
-  final Quote? gold24;
-  final Quote? gold21;
-  final Quote? gold18;
-  final Quote? goldPound;
-  final Quote? silver;
-  final DateTime? asOf;
-
-  static LocalPrices? fromJson(Object? json) {
-    if (json is! Map) return null;
-    return LocalPrices(
-      gold24: Quote.fromJson(json['gold24']),
-      gold21: Quote.fromJson(json['gold21']),
-      gold18: Quote.fromJson(json['gold18']),
-      goldPound: Quote.fromJson(json['goldPound']),
-      silver: Quote.fromJson(json['silver']),
-      asOf: DateTime.tryParse('${json['asOf']}'),
-    );
-  }
-
-  @override
-  List<Object?> get props => [gold24, gold21, gold18, goldPound, silver, asOf];
-}
-
-/// One message from the backend: everything the prices screen shows.
+/// One message from the backend: every price the app shows.
 class PriceSnapshot extends Equatable {
   const PriceSnapshot({
     required this.updatedAt,
     this.usdEgp,
-    this.global,
-    this.local,
+    this.world,
+    this.localAsOf,
+    this.assets = const {},
   });
 
   final DateTime updatedAt;
   final double? usdEgp;
-  final GlobalPrices? global;
-  final LocalPrices? local;
+  final WorldPrices? world;
+
+  /// When the Egyptian market (dealer) prices were last read.
+  final DateTime? localAsOf;
+
+  /// Asset id -> prices. See data/assets.dart for the ids.
+  final Map<String, Quote> assets;
+
+  Quote? quote(String assetId) => assets[assetId];
 
   factory PriceSnapshot.fromJson(Map<String, dynamic> json) {
     final updatedAt = DateTime.tryParse('${json['updatedAt']}');
     if (updatedAt == null) {
       throw const FormatException('snapshot has no updatedAt');
     }
+    final raw = json['assets'];
+    final quotes = <String, Quote>{};
+    if (raw is Map) {
+      for (final entry in raw.entries) {
+        final q = Quote.fromJson(entry.value);
+        if (q != null) quotes['${entry.key}'] = q;
+      }
+    }
     return PriceSnapshot(
       updatedAt: updatedAt,
       usdEgp: _d(json['usdEgp']),
-      global: GlobalPrices.fromJson(json['global']),
-      local: LocalPrices.fromJson(json['local']),
+      world: WorldPrices.fromJson(json['world']),
+      localAsOf: DateTime.tryParse('${json['localAsOf']}'),
+      assets: quotes,
     );
   }
 
   @override
-  List<Object?> get props => [updatedAt, usdEgp, global, local];
+  List<Object?> get props => [updatedAt, usdEgp, world, localAsOf, assets];
 }

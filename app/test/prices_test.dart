@@ -24,19 +24,18 @@ class _MemoryCache implements SnapshotCache {
 Map<String, dynamic> _json({double gold21 = 5357.26}) => {
   'updatedAt': '2026-11-21T10:48:55.000Z',
   'usdEgp': 53.81,
-  'global': {
+  'world': {
     'goldOunceUsd': 3539.0,
     'silverOunceUsd': 41.08,
-    'gold24': 6122.58,
-    'gold21': gold21,
-    'gold18': 4591.93,
-    'silver': 71.07,
     'asOf': '2026-11-21T10:48:38.000Z',
   },
-  'local': {
-    'gold21': {'buy': 5450, 'sell': 5442.17},
-    'goldPound': {'buy': 43600, 'sell': 43567},
-    'asOf': '2026-11-21T10:00:00.000Z',
+  'localAsOf': '2026-11-21T10:00:00.000Z',
+  'assets': {
+    'gold21': {'buy': 5450, 'sell': 5442.17, 'ref': gold21},
+    'goldPound': {'buy': 43600, 'sell': 43567, 'ref': 42858.08},
+    'USD': {'buy': 54.1, 'sell': 53.6, 'ref': 53.81},
+    'KWD': {'buy': 175, 'sell': 172, 'ref': null},
+    'EUR': {'buy': null, 'sell': null, 'ref': null},
   },
 };
 
@@ -48,16 +47,30 @@ void main() {
     test('parses the backend message', () {
       final s = _snap();
       expect(s.usdEgp, 53.81);
-      expect(s.global!.gold21, 5357.26);
-      expect(s.local!.gold21, const Quote(buy: 5450, sell: 5442.17));
-      expect(s.local!.gold24, isNull);
-      expect(s.local!.asOf, DateTime.utc(2026, 11, 21, 10));
+      expect(s.world!.goldOunceUsd, 3539.0);
+      expect(
+        s.quote('gold21'),
+        const Quote(buy: 5450, sell: 5442.17, ref: 5357.26),
+      );
+      expect(s.quote('KWD')!.value, 172);
+      expect(s.quote('gold24'), isNull);
+      // An asset with no number at all is dropped.
+      expect(s.quote('EUR'), isNull);
+      expect(s.localAsOf, DateTime.utc(2026, 11, 21, 10));
     });
 
-    test('tolerates a missing global block', () {
-      final s = PriceSnapshot.fromJson({..._json(), 'global': null});
-      expect(s.global, isNull);
-      expect(s.local, isNotNull);
+    test('a quote is worth the sell price, else the reference', () {
+      expect(const Quote(buy: 2, sell: 1, ref: 3).value, 1);
+      expect(const Quote(ref: 3).value, 3);
+    });
+
+    test('tolerates missing blocks and old cached snapshots', () {
+      final s = PriceSnapshot.fromJson({
+        'updatedAt': '2026-11-21T10:48:55.000Z',
+        'global': {'gold21': 1},
+      });
+      expect(s.world, isNull);
+      expect(s.assets, isEmpty);
     });
 
     test('rejects a message without a timestamp', () {
@@ -190,10 +203,15 @@ void main() {
         PricesState(snapshot: _snap(), connection: Connection.live),
       );
       expect(find.text('مباشر'), findsOneWidget);
-      expect(find.text('5,357.26'), findsNWidgets(2)); // hero + row
-      expect(find.text('5,450.00'), findsOneWidget);
-      expect(find.text('43,567.00'), findsOneWidget);
+      expect(find.text('5,357.26'), findsOneWidget); // hero, world price
+      expect(find.text('5,450'), findsOneWidget); // gold row, buy
+      expect(find.text('43,567'), findsOneWidget); // gold pound, sell
+      expect(find.text('دينار كويتي'), findsOneWidget);
+      expect(find.text('172.00'), findsOneWidget);
+      expect(find.text('يورو'), findsNothing);
       expect(find.textContaining('غير محدث'), findsNothing);
+      await tester.scrollUntilVisible(find.textContaining('Daleelak'), 200);
+      expect(find.textContaining('Daleelak'), findsOneWidget);
     });
 
     testWidgets('marks cached prices as stale', (tester) async {
