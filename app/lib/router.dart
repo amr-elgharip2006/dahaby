@@ -13,17 +13,6 @@ import 'ui/auth_screen.dart';
 import 'ui/home_shell.dart';
 import 'ui/settings_screen.dart';
 
-/// The app's pages and their addresses:
-///
-/// - `/splash`      while the saved sign-in is being checked
-/// - `/login`       sign in or create an account
-/// - `/`            the five tabs (market, chart, converter, portfolio,
-///                  calculator)
-/// - `/asset/:id`   one asset's page; the id comes in the address
-/// - `/settings`    the account, the look and the language
-///
-/// The guard ([redirect]) keeps signed-out people on `/login`, and sends a
-/// signed-in person who lands on `/login` or `/splash` to the tabs.
 abstract final class AppRoutes {
   static const splash = '/splash';
   static const login = '/login';
@@ -37,7 +26,6 @@ GoRouter buildRouter(AuthCubit auth) {
     navigatorKey: appNavigatorKey,
     initialLocation: AppRoutes.splash,
     observers: [PopupObserver()],
-    // Runs the guard again every time the sign-in state changes.
     refreshListenable: _StreamListenable(auth.stream),
     redirect: (context, state) => guard(auth.state.status, state.uri),
     routes: [
@@ -63,9 +51,6 @@ GoRouter buildRouter(AuthCubit auth) {
   );
 }
 
-/// Where a person may go, given whether they are signed in. Returns null to
-/// let them through. A link opened before the saved sign-in is checked
-/// (`/asset/gold21`) waits on the splash and opens once the check is done.
 String? guard(AuthStatus status, Uri uri) {
   final location = uri.path;
   final from = uri.queryParameters['from'];
@@ -86,8 +71,6 @@ String? guard(AuthStatus status, Uri uri) {
   }
 }
 
-/// `/asset/:id`: reads the asset id from the address and opens its page with
-/// its own chart data.
 GoRoute assetRoute() => GoRoute(
   path: '/asset/:id',
   pageBuilder: (context, state) {
@@ -103,7 +86,6 @@ GoRoute assetRoute() => GoRoute(
   },
 );
 
-/// Lets go_router listen to a Cubit's stream.
 class _StreamListenable extends ChangeNotifier {
   _StreamListenable(Stream<dynamic> stream) {
     _sub = stream.listen((_) => notifyListeners());
