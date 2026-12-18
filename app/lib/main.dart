@@ -1,12 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:sqflite/sqflite.dart' as sqflite;
 
 import 'data/api.dart';
 import 'data/assistant_repository.dart';
 import 'data/auth_repository.dart';
 import 'data/lang.dart';
+import 'data/local_db.dart';
 import 'data/portfolio.dart';
 import 'data/price_repository.dart';
 import 'logic/assistant_cubit.dart';
@@ -25,22 +28,47 @@ import 'ui/theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
-  final prices = await Hive.openBox<String>(HiveSnapshotCache.boxName);
-  final portfolio = await Hive.openBox<String>(SyncedPortfolioStore.boxName);
+  // The sign-in token and the settings belong to this device, so they stay
+  // in Hive everywhere.
   final settings = await Hive.openBox<String>(HiveSettingsStore.boxName);
   final auth = await Hive.openBox<String>(HiveTokenStore.boxName);
   final tokens = HiveTokenStore(auth);
   final api = apiDio(tokens);
+
+  // The copy of the server's data: SQLite on the phone, Hive (IndexedDB)
+  // in the browser, where SQLite is not available.
+  final SnapshotCache snapshot;
+  final HoldingsCache holdings;
+  PriceArchive? archive;
+  ProfileCache? profile;
+  final old = await Hive.openBox<String>(HiveHoldingsCache.boxName);
+  if (kIsWeb) {
+    snapshot = HiveSnapshotCache(
+      await Hive.openBox<String>(HiveSnapshotCache.boxName),
+    );
+    holdings = HiveHoldingsCache(old);
+  } else {
+    final local = await LocalDb.open(
+      sqflite.databaseFactory,
+      await sqflite.getDatabasesPath(),
+    );
+    await local.importHive(old);
+    snapshot = local.snapshot;
+    holdings = local.holdings;
+    archive = local.archive;
+    profile = local.profile;
+  }
+
   runApp(
     DahabyApp(
-      repository: PriceRepository(cache: HiveSnapshotCache(prices)),
-      portfolioStore: SyncedPortfolioStore(portfolio, api),
+      repository: PriceRepository(cache: snapshot, archive: archive),
+      portfolioStore: SyncedPortfolioStore(holdings, api),
       settingsStore: HiveSettingsStore(settings),
       // The agent may call several tools before it answers.
       assistant: AssistantRepository(
         dio: apiDio(tokens, receiveTimeout: const Duration(seconds: 150)),
       ),
-      auth: AuthRepository(api, tokens),
+      auth: AuthRepository(api, tokens, profile: profile),
     ),
   );
 }
