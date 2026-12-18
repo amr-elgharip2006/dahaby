@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -65,6 +67,38 @@ class AuthCubit extends Cubit<AuthState> {
       emit(const AuthState(status: AuthStatus.signedOut));
     } on AuthException catch (e) {
       emit(AuthState(status: state.status, user: state.user, error: e.message));
+    }
+  }
+
+  /// Each returns an error message, or null when it worked.
+  Future<String?> rename(String name) =>
+      _update(() => _repository.rename(name));
+
+  Future<String?> setAvatar(String avatar) =>
+      _update(() => _repository.setAvatar(avatar));
+
+  Future<String?> setPhoto(Uint8List bytes) =>
+      _update(() => _repository.setPhoto(bytes));
+
+  Future<String?> removePhoto() => _update(_repository.removePhoto);
+
+  Future<String?> _update(Future<User> Function() call) async {
+    try {
+      final user = await call();
+      if (!isClosed) emit(AuthState(status: AuthStatus.signedIn, user: user));
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// Returns an error message, or null when it worked.
+  Future<String?> changePassword(String current, String next) async {
+    try {
+      await _repository.changePassword(current, next);
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
     }
   }
 

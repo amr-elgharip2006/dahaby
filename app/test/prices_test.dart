@@ -1,3 +1,4 @@
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -221,6 +222,9 @@ void main() {
       await spark.load();
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: dahabyTheme(Brightness.light),
           home: Directionality(
             textDirection: TextDirection.rtl,

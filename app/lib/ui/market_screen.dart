@@ -8,13 +8,12 @@ import '../data/assets.dart';
 import '../data/price_snapshot.dart';
 import '../logic/prices_cubit.dart';
 import '../logic/spark_cubit.dart';
-import 'account_sheet.dart';
+import 'app_header.dart';
 import 'asset_icon.dart';
 import 'asset_screen.dart';
 import 'common.dart';
-import 'logo.dart';
+import 'l10n.dart';
 import 'theme.dart';
-import 'theme_toggle.dart';
 import 'ticker_tape.dart';
 
 final _time = DateFormat('h:mm a', 'en_US');
@@ -79,13 +78,21 @@ class _MarketScreenState extends State<MarketScreen> {
               child: TickerTape(
                 items: [
                   if (world != null)
-                    TickerItem('أونصة الذهب', world.goldOunceUsd, unit: r' $'),
+                    TickerItem(
+                      context.t('أونصة الذهب', 'Gold ounce'),
+                      world.goldOunceUsd,
+                      unit: r' $',
+                    ),
                   for (final id in _tickerIds)
                     if (snapshot.quote(id) case final q?)
-                      TickerItem(shortName(id), q.value, pct: q.changePct),
+                      TickerItem(
+                        shortName(id, en: context.isEn),
+                        q.value,
+                        pct: q.changePct,
+                      ),
                   if (world != null)
                     TickerItem(
-                      'أونصة الفضة',
+                      context.t('أونصة الفضة', 'Silver ounce'),
                       world.silverOunceUsd,
                       unit: r' $',
                     ),
@@ -163,43 +170,12 @@ class _MarketScreenState extends State<MarketScreen> {
     );
   }
 
-  PreferredSizeWidget _appBar(BuildContext context, Connection connection) {
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    return AppBar(
-      titleSpacing: 16,
-      title: Row(
-        children: [
-          const DahabyLogo(size: 34),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'دهبي',
-                style: text.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  height: 1.1,
-                ),
-              ),
-              Text(
-                'بورصة الدهب والعملات',
-                style: text.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  height: 1.2,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      actions: [
-        _ConnectionChip(connection),
-        const ThemeToggle(),
-        const AccountButton(),
-      ],
-    );
-  }
+  PreferredSizeWidget _appBar(BuildContext context, Connection connection) =>
+      DahabyHeader(
+        title: context.t('دهبي', 'Dahaby'),
+        subtitle: context.t('بورصة الدهب والعملات', 'Gold & currency market'),
+        actions: [_ConnectionChip(connection)],
+      );
 }
 
 class _ConnectionChip extends StatelessWidget {
@@ -211,9 +187,9 @@ class _ConnectionChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = MarketColors.of(context);
     final (label, color) = switch (connection) {
-      Connection.live => ('مباشر', colors.gain),
-      Connection.connecting => ('بيتصل', colors.flat),
-      Connection.offline => ('مفيش نت', colors.loss),
+      Connection.live => (context.t('مباشر', 'Live'), colors.gain),
+      Connection.connecting => (context.t('بيتصل', 'Connecting'), colors.flat),
+      Connection.offline => (context.t('مفيش نت', 'Offline'), colors.loss),
     };
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 4, 8, 4),
@@ -272,7 +248,7 @@ class _HeroCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      shortName(assetId),
+                      shortName(assetId, en: context.isEn),
                       style: text.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -295,7 +271,9 @@ class _HeroCard extends StatelessWidget {
                 ),
               ),
               Text(
-                asset.isCurrency ? 'جنيه للدولار · بيع' : 'جنيه للجرام · بيع',
+                asset.isCurrency
+                    ? context.t('جنيه للدولار · بيع', 'EGP per dollar · sell')
+                    : context.t('جنيه للجرام · بيع', 'EGP per gram · sell'),
                 style: text.labelSmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -350,9 +328,15 @@ class _WorldStrip extends StatelessWidget {
       ),
       child: Row(
         children: [
-          cell('أونصة الذهب عالمياً', world.goldOunceUsd),
+          cell(
+            context.t('أونصة الذهب عالمياً', 'World gold ounce'),
+            world.goldOunceUsd,
+          ),
           Container(width: 1, height: 30, color: scheme.outlineVariant),
-          cell('أونصة الفضة عالمياً', world.silverOunceUsd),
+          cell(
+            context.t('أونصة الفضة عالمياً', 'World silver ounce'),
+            world.silverOunceUsd,
+          ),
         ],
       ),
     );
@@ -368,10 +352,10 @@ class _Filters extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final options = <(AssetKind?, String)>[
-      (null, 'الكل'),
-      (AssetKind.gold, 'ذهب'),
-      (AssetKind.silver, 'فضة'),
-      (AssetKind.currency, 'عملات'),
+      (null, context.t('الكل', 'All')),
+      (AssetKind.gold, context.t('ذهب', 'Gold')),
+      (AssetKind.silver, context.t('فضة', 'Silver')),
+      (AssetKind.currency, context.t('عملات', 'Currencies')),
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -406,15 +390,19 @@ class _BoardHeader extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          Expanded(child: Text('الأصل', style: style)),
+          Expanded(child: Text(context.t('الأصل', 'Asset'), style: style)),
           SizedBox(
             width: 64,
-            child: Text('30 يوم', style: style, textAlign: TextAlign.center),
+            child: Text(
+              context.t('30 يوم', '30 days'),
+              style: style,
+              textAlign: TextAlign.center,
+            ),
           ),
           SizedBox(
             width: 104,
             child: Text(
-              'السعر · اليوم',
+              context.t('السعر · اليوم', 'Price · today'),
               style: style,
               textAlign: TextAlign.end,
             ),
@@ -446,10 +434,13 @@ class _BoardRow extends StatelessWidget {
     );
     final format = asset.isCurrency ? egp : price;
     final sub = quote.buy != null && quote.sell != null
-        ? 'شراء ${format(quote.buy)} · بيع ${format(quote.sell)}'
+        ? context.t(
+            'شراء ${format(quote.buy)} · بيع ${format(quote.sell)}',
+            'Buy ${format(quote.buy)} · Sell ${format(quote.sell)}',
+          )
         : asset.isCurrency
-        ? 'السعر الرسمي'
-        : 'السعر العالمي';
+        ? context.t('السعر الرسمي', 'Official rate')
+        : context.t('السعر العالمي', 'World price');
     return InkWell(
       onTap: () => openAsset(context, asset.id),
       child: Padding(
@@ -463,7 +454,7 @@ class _BoardRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    asset.nameAr,
+                    context.assetName(asset.id),
                     style: text.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                       height: 1.25,
@@ -519,13 +510,16 @@ class _StaleBanner extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'دي آخر أسعار وصلت، مش مباشرة دلوقتي.',
+              context.t(
+                'دي آخر أسعار وصلت، مش مباشرة دلوقتي.',
+                'These are the last prices we got; they are not live right now.',
+              ),
               style: TextStyle(color: colors.loss, fontWeight: FontWeight.w600),
             ),
           ),
           TextButton(
             onPressed: context.read<PricesCubit>().retryNow,
-            child: const Text('حاول تاني'),
+            child: Text(context.t('حاول تاني', 'Try again')),
           ),
         ],
       ),
@@ -547,8 +541,12 @@ class _Footer extends StatelessWidget {
     return Column(
       children: [
         Text(
-          'السعر = اللي التاجر أو البنك بيدفعه لو بعت. التغيير مقارنة بقفل امبارح.'
-          '${local == null ? '' : '\nأسعار السوق المصري اتقرت الساعة ${_time.format(local.toLocal())}.'}',
+          context.t(
+            'السعر = اللي التاجر أو البنك بيدفعه لو بعت. التغيير مقارنة بقفل امبارح.'
+                '${local == null ? '' : '\nأسعار السوق المصري اتقرت الساعة ${_time.format(local.toLocal())}.'}',
+            'Price = what a dealer or bank pays if you sell. Change is against yesterday\'s close.'
+                '${local == null ? '' : '\nEgyptian market prices read at ${_time.format(local.toLocal())}.'}',
+          ),
           style: style,
           textAlign: TextAlign.center,
         ),
@@ -557,7 +555,12 @@ class _Footer extends StatelessWidget {
             Uri.parse('https://getdaleelak.com'),
             mode: LaunchMode.externalApplication,
           ),
-          child: const Text('أسعار السوق المصري من Daleelak'),
+          child: Text(
+            context.t(
+              'أسعار السوق المصري من Daleelak',
+              'Egyptian market prices from Daleelak',
+            ),
+          ),
         ),
       ],
     );
@@ -581,14 +584,17 @@ class _NoData extends StatelessWidget {
               color: Theme.of(context).colorScheme.outline,
             ),
             const SizedBox(height: 16),
-            const Text(
-              'مش قادرين نوصل للأسعار دلوقتي.\nاتأكد إن النت شغال.',
+            Text(
+              context.t(
+                'مش قادرين نوصل للأسعار دلوقتي.\nاتأكد إن النت شغال.',
+                'We can\'t reach the prices right now.\\nCheck your connection.',
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: context.read<PricesCubit>().retryNow,
-              child: const Text('حاول تاني'),
+              child: Text(context.t('حاول تاني', 'Try again')),
             ),
           ],
         ),

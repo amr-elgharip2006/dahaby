@@ -1,7 +1,11 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
 
 import 'api.dart';
+import 'lang.dart';
 
 /// The signed-in person.
 class User extends Equatable {
@@ -10,6 +14,8 @@ class User extends Equatable {
     required this.email,
     required this.name,
     this.isAdmin = false,
+    this.avatar,
+    this.photo,
   });
 
   final String id;
@@ -17,20 +23,37 @@ class User extends Equatable {
   final String name;
   final bool isAdmin;
 
+  /// The chosen cartoon (c0..c11), or null for the default one.
+  final String? avatar;
+
+  /// The profile photo, when the user set one.
+  final Uint8List? photo;
+
   static User? fromJson(Object? json) {
     if (json is! Map) return null;
     final id = json['id'], email = json['email'], name = json['name'];
     if (id is! String || email is! String || name is! String) return null;
+    final avatar = json['avatar'], photo = json['photo'];
+    Uint8List? bytes;
+    if (photo is String && photo.isNotEmpty) {
+      try {
+        bytes = base64Decode(photo);
+      } on FormatException {
+        bytes = null;
+      }
+    }
     return User(
       id: id,
       email: email,
       name: name,
       isAdmin: json['isAdmin'] == true,
+      avatar: avatar is String ? avatar : null,
+      photo: bytes,
     );
   }
 
   @override
-  List<Object?> get props => [id, email, name, isAdmin];
+  List<Object?> get props => [id, email, name, isAdmin, avatar, photo];
 }
 
 /// A refused sign-in or sign-up, with the message to show.
@@ -89,6 +112,49 @@ class AuthRepository {
     await _tokens.write(null);
   }
 
+  Future<User> rename(String name) => _profile('PATCH', '/me', {'name': name});
+
+  Future<User> setAvatar(String avatar) =>
+      _profile('PATCH', '/me', {'avatar': avatar});
+
+  Future<User> setPhoto(Uint8List bytes) =>
+      _profile('PUT', '/me/photo', {'data': base64Encode(bytes)});
+
+  Future<User> removePhoto() => _profile('DELETE', '/me/photo', null);
+
+  Future<User> _profile(String method, String path, Object? data) async {
+    try {
+      final res = await _dio.request<Map<String, dynamic>>(
+        path,
+        data: data,
+        options: Options(method: method),
+      );
+      final user = User.fromJson(res.data?['user']);
+      if (user == null)
+        throw AuthException(
+          AppLang.t(
+            'رد غير متوقع من السيرفر.',
+            'Unexpected reply from the server.',
+          ),
+        );
+      return user;
+    } on DioException catch (e) {
+      throw AuthException(_messageFor(e));
+    }
+  }
+
+  /// Signs out every other device too.
+  Future<void> changePassword(String current, String next) async {
+    try {
+      await _dio.post<void>(
+        '/me/password',
+        data: {'current': current, 'next': next},
+      );
+    } on DioException catch (e) {
+      throw AuthException(_messageFor(e));
+    }
+  }
+
   Future<void> deleteAccount() async {
     try {
       await _dio.delete<void>('/me');
@@ -104,7 +170,12 @@ class AuthRepository {
       final token = res.data?['token'];
       final user = User.fromJson(res.data?['user']);
       if (token is! String || user == null) {
-        throw const AuthException('رد غير متوقع من السيرفر.');
+        throw AuthException(
+          AppLang.t(
+            'رد غير متوقع من السيرفر.',
+            'Unexpected reply from the server.',
+          ),
+        );
       }
       await _tokens.write(token);
       return user;
@@ -117,15 +188,48 @@ class AuthRepository {
     final data = e.response?.data;
     final code = data is Map ? data['code'] : null;
     return switch (code) {
-      'email_taken' => 'فيه حساب بالإيميل ده. جرّب تسجل دخول.',
-      'bad_email' => 'الإيميل مش مظبوط.',
-      'weak_password' => 'الباسورد لازم يكون 8 حروف أو أكتر.',
-      'bad_name' => 'اكتب اسمك.',
-      'bad_credentials' => 'الإيميل أو الباسورد غلط.',
-      'disabled' => 'الحساب ده موقوف. كلم الدعم.',
-      'too_many' => 'محاولات كتير. استنى ربع ساعة وجرب تاني.',
-      _ when e.response == null => 'مش قادرين نوصل للسيرفر. اتأكد من الإنترنت.',
-      _ => 'حصلت مشكلة (${e.response?.statusCode}). جرب تاني.',
+      'email_taken' => AppLang.t(
+        'فيه حساب بالإيميل ده. جرّب تسجل دخول.',
+        'An account with this email exists. Try signing in.',
+      ),
+      'bad_email' => AppLang.t('الإيميل مش مظبوط.', 'This email is not valid.'),
+      'weak_password' => AppLang.t(
+        'الباسورد لازم يكون 8 حروف أو أكتر.',
+        'Password needs at least 8 characters.',
+      ),
+      'bad_name' => AppLang.t('اكتب اسمك.', 'Enter your name.'),
+      'bad_credentials' => AppLang.t(
+        'الإيميل أو الباسورد غلط.',
+        'Wrong email or password.',
+      ),
+      'wrong_password' => AppLang.t(
+        'الباسورد الحالي غلط.',
+        'The current password is wrong.',
+      ),
+      'bad_photo' => AppLang.t(
+        'الصورة لازم تكون JPEG أو PNG وأصغر من 300KB.',
+        'The photo must be a JPEG or PNG under 300 KB.',
+      ),
+      'bad_avatar' => AppLang.t(
+        'الصورة دي مش موجودة.',
+        'That picture does not exist.',
+      ),
+      'disabled' => AppLang.t(
+        'الحساب ده موقوف. كلم الدعم.',
+        'This account is disabled. Contact support.',
+      ),
+      'too_many' => AppLang.t(
+        'محاولات كتير. استنى ربع ساعة وجرب تاني.',
+        'Too many attempts. Wait 15 minutes and try again.',
+      ),
+      _ when e.response == null => AppLang.t(
+        'مش قادرين نوصل للسيرفر. اتأكد من الإنترنت.',
+        "Can't reach the server. Check your connection.",
+      ),
+      _ => AppLang.t(
+        'حصلت مشكلة (${e.response?.statusCode}). جرب تاني.',
+        'Something went wrong (${e.response?.statusCode}). Try again.',
+      ),
     };
   }
 }

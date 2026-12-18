@@ -5,6 +5,7 @@ import { AccountStore } from './accounts.js';
 import { DahabyAgent } from './agent.js';
 import { attachPriceSocket, buildApp } from './app.js';
 import { HistoryStore } from './history.js';
+import { LongHistory } from './long-history.js';
 import { PriceService } from './prices.js';
 import { RateLimiter } from './rate-limiter.js';
 
@@ -55,9 +56,19 @@ const agent = env.ANTHROPIC_API_KEY
     })
   : null;
 
+const longHistory = new LongHistory({
+  file: path.join(dataDir, 'long-history.json'),
+  log: (m) => console.warn(m),
+});
+// Fill it in the background, then once a day.
+longHistory.refresh().catch(() => {});
+const longTimer = setInterval(() => longHistory.refresh().catch(() => {}), 24 * 60 * 60_000);
+longTimer.unref();
+
 const app = buildApp({
   prices,
   history,
+  longHistory,
   accounts,
   agent,
   status: { anthropicKey: Boolean(env.ANTHROPIC_API_KEY) },

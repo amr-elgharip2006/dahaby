@@ -23,10 +23,22 @@ class HistoryState extends Equatable {
   List<Object?> get props => [assetId, days, status, points];
 }
 
-/// Loads the daily history for the chart, one asset and range at a time.
+/// Loads the history for the chart, one asset and range at a time.
+///
+/// A week and a month use the daily Egyptian market prices. Longer ranges
+/// use weekly official/world prices, which go back to March 2024;
+/// [allTime] (days = 0) is all of them.
 class HistoryCubit extends Cubit<HistoryState> {
   HistoryCubit(this._repository, {String assetId = 'gold21'})
     : super(HistoryState(assetId: assetId));
+
+  static const allTime = 0;
+
+  /// Ranges at or above this use the long weekly series.
+  static const longFrom = 90;
+
+  /// True when [days] is served from the weekly official/world series.
+  static bool isLong(int days) => days == allTime || days >= longFrom;
 
   final PriceRepository _repository;
   final _cache = <String, List<HistoryPoint>>{};
@@ -49,7 +61,9 @@ class HistoryCubit extends Cubit<HistoryState> {
     }
     emit(HistoryState(assetId: id, days: range));
     try {
-      final points = await _repository.history(id, days: range);
+      final points = isLong(range)
+          ? _window(await _repository.longHistory(id), range)
+          : await _repository.history(id, days: range);
       if (isClosed || state.assetId != id || state.days != range) return;
       if (points.isNotEmpty) _cache[key] = points;
       emit(
@@ -67,4 +81,13 @@ class HistoryCubit extends Cubit<HistoryState> {
       );
     }
   }
+}
+
+List<HistoryPoint> _window(List<HistoryPoint> all, int days) {
+  if (days == HistoryCubit.allTime || all.isEmpty) return all;
+  final from = all.last.date.subtract(Duration(days: days));
+  return [
+    for (final p in all)
+      if (!p.date.isBefore(from)) p,
+  ];
 }

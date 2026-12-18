@@ -6,6 +6,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'data/api.dart';
 import 'data/assistant_repository.dart';
 import 'data/auth_repository.dart';
+import 'data/lang.dart';
 import 'data/portfolio.dart';
 import 'data/price_repository.dart';
 import 'logic/assistant_cubit.dart';
@@ -61,8 +62,11 @@ class DahabyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RepositoryProvider.value(
-      value: repository,
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider.value(value: repository),
+        RepositoryProvider.value(value: assistant),
+      ],
       child: MultiBlocProvider(
         providers: [
           BlocProvider(create: (_) => PricesCubit(repository)..start()),
@@ -74,15 +78,17 @@ class DahabyApp extends StatelessWidget {
                 AssistantCubit(assistant, context.read<PortfolioCubit>()),
           ),
           BlocProvider(create: (_) => SettingsCubit(settingsStore)),
+          BlocProvider(create: (_) => LocaleCubit(settingsStore)),
           BlocProvider(create: (_) => AuthCubit(auth)..start()),
         ],
         child: BlocBuilder<SettingsCubit, ThemeMode>(
           builder: (context, themeMode) => MaterialApp(
-            title: 'دهبي',
+            title: 'Dahaby · دهبي',
             debugShowCheckedModeBanner: false,
+            scrollBehavior: const AppScrollBehavior(),
             navigatorKey: appNavigatorKey,
             navigatorObservers: [PopupObserver()],
-            locale: const Locale('ar'),
+            locale: _syncLang(context.watch<LocaleCubit>().state),
             supportedLocales: const [Locale('ar'), Locale('en')],
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
             theme: dahabyTheme(Brightness.light),
@@ -130,4 +136,10 @@ class AuthGate extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Keeps [AppLang] (used by code with no context) on the chosen language.
+Locale _syncLang(Locale locale) {
+  AppLang.isEnglish = locale.languageCode == 'en';
+  return locale;
 }

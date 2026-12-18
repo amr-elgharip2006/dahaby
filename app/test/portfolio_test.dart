@@ -1,3 +1,4 @@
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:dahaby/data/assets.dart';
 import 'package:dahaby/data/assistant_repository.dart';
 import 'package:dahaby/data/portfolio.dart';
@@ -143,6 +144,9 @@ void main() {
   testWidgets('PortfolioScreen shows the total and each holding', (
     tester,
   ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final prices = PricesCubit(_MockRepository())
       ..emit(PricesState(snapshot: _snapshot));
     final portfolio = PortfolioCubit(_MemoryStore([_gold, _usd]));
@@ -150,6 +154,9 @@ void main() {
     addTearDown(portfolio.close);
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: MultiBlocProvider(
@@ -166,10 +173,13 @@ void main() {
     expect(find.text('مكسبك من الأول'), findsOneWidget);
     expect(find.text('+5,000  +11.11%'), findsOneWidget);
     expect(find.text('ذهب عيار 21'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('دولار أمريكي'), 200);
     expect(find.text('دولار أمريكي'), findsOneWidget);
+    // How far the gold is from what was paid.
+    expect(find.textContaining('فوق سعر شرائك'), findsWidgets);
 
     // Add a holding through the form.
-    await tester.tap(find.text('ضيف'));
+    await tester.tap(find.byKey(const Key('add-holding')));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, 'الكمية'), '3');
     await tester.tap(find.text('حفظ'));

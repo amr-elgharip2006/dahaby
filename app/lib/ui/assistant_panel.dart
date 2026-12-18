@@ -4,22 +4,80 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../data/assets.dart';
 import '../data/assistant_repository.dart';
 import '../data/portfolio.dart';
 import '../logic/assistant_cubit.dart';
+import '../logic/auth_cubit.dart';
 import '../logic/portfolio_cubit.dart';
-import 'common.dart';
+import '../logic/prices_cubit.dart';
 import 'assistant_avatar.dart';
+import 'common.dart';
+import 'l10n.dart';
 import 'theme.dart';
 
-const _suggestions = [
-  'لخص لي السوق ومحفظتي',
-  'الدهب عمل ايه الأسبوع ده؟',
-  'الدولار طلع ولا نزل النهارده؟',
-  'عندي 10 جرام عيار 21 اشتريتهم بـ 50 ألف',
-  'لو بعت 500 دولار هاخد كام؟',
+List<(IconData, String)> _suggestions(BuildContext context) => [
+  (
+    LucideIcons.newspaper,
+    context.t('لخص لي السوق ومحفظتي', 'Sum up the market and my portfolio'),
+  ),
+  (
+    LucideIcons.chartSpline,
+    context.t('الدهب عمل ايه الأسبوع ده؟', 'How did gold do this week?'),
+  ),
+  (
+    LucideIcons.dollarSign,
+    context.t(
+      'الدولار طلع ولا نزل النهارده؟',
+      'Is the dollar up or down today?',
+    ),
+  ),
+  (
+    LucideIcons.history,
+    context.t('الدولار كان بكام من سنة؟', 'What was the dollar a year ago?'),
+  ),
+  (
+    LucideIcons.plus,
+    context.t(
+      'عندي 10 جرام عيار 21 اشتريتهم بـ 50 ألف',
+      'I have 10 g of 21K, bought for 50,000',
+    ),
+  ),
+  (
+    LucideIcons.arrowLeftRight,
+    context.t(
+      'لو بعت 500 دولار هاخد كام؟',
+      'How much do I get for 500 dollars?',
+    ),
+  ),
 ];
+
+/// Questions that follow on from the agent's last reply, picked from the
+/// tools it used.
+List<String> followUps(BuildContext context, List<String> steps) {
+  final out = <String>[];
+  if (steps.contains('get_portfolio')) {
+    out.add(
+      context.t(
+        'حلل محفظتي وقولي نقطة التعادل',
+        'Analyse my portfolio and its break-even',
+      ),
+    );
+  }
+  if (steps.contains('get_price_history')) {
+    out.add(context.t('قارنها بآخر 3 شهور', 'Compare with the last 3 months'));
+  } else {
+    out.add(context.t('وريني الحركة في آخر شهر', 'Show me the last month'));
+  }
+  if (steps.contains('convert')) {
+    out.add(context.t('ولو حولتهم يورو؟', 'And in euros?'));
+  }
+  if (steps.any((s) => s.startsWith('propose_'))) {
+    out.add(context.t('محفظتي بقت بكام؟', 'What is my portfolio worth now?'));
+  } else {
+    out.add(context.t('اشرحلي ببساطة', 'Explain it simply'));
+  }
+  return out.take(3).toList();
+}
 
 /// The app's navigator, so the floating assistant can open its sheet from
 /// above every page.
@@ -100,6 +158,26 @@ class _AssistantBubbleState extends State<AssistantBubble>
     duration: const Duration(milliseconds: 2200),
   );
 
+  /// A short line the assistant says by itself, once a session.
+  static bool _greeted = false;
+  bool _hint = false;
+  Timer? _hintTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_greeted) {
+      _hintTimer = Timer(const Duration(seconds: 3), () {
+        if (!mounted || AssistantLauncher.isOpen.value) return;
+        _greeted = true;
+        setState(() => _hint = true);
+        _hintTimer = Timer(const Duration(seconds: 9), () {
+          if (mounted) setState(() => _hint = false);
+        });
+      });
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -112,6 +190,7 @@ class _AssistantBubbleState extends State<AssistantBubble>
 
   @override
   void dispose() {
+    _hintTimer?.cancel();
     _pulse.dispose();
     super.dispose();
   }
@@ -131,8 +210,12 @@ class _AssistantBubbleState extends State<AssistantBubble>
             AssistantLauncher.isOpen.value ||
             PopupObserver.open.value > 0 ||
             media.viewInsets.bottom > 0;
+        final mover = _todayMover(context);
+        final hint = _hint && !hidden && _drag == null && mover != null;
+        const hintWidth = 230.0;
         final restLeft = _left ? 14.0 : size.width - _size - 14;
-        final left = _drag?.dx ?? restLeft;
+        final left =
+            _drag?.dx ?? (hint && !_left ? restLeft - hintWidth - 8 : restLeft);
         final top = _drag?.dy ?? size.height - safeBottom - _bottom - _size;
         return AnimatedPositioned(
           duration: _drag == null
@@ -147,7 +230,11 @@ class _AssistantBubbleState extends State<AssistantBubble>
               scale: hidden ? 0 : 1,
               duration: const Duration(milliseconds: 200),
               child: GestureDetector(
-                onTap: () => AssistantLauncher.open(context),
+                onTap: () {
+                  final ask = hint ? mover.$2 : null;
+                  setState(() => _hint = false);
+                  AssistantLauncher.open(context, ask: ask);
+                },
                 onPanStart: (d) => setState(() => _drag = Offset(left, top)),
                 onPanUpdate: (d) => setState(() => _drag = _drag! + d.delta),
                 onPanEnd: (_) => setState(() {
@@ -160,14 +247,102 @@ class _AssistantBubbleState extends State<AssistantBubble>
                 child: Semantics(
                   key: const Key('assistant-bubble'),
                   button: true,
-                  label: 'اسأل دهبي',
-                  child: _BubbleFace(pulse: _pulse, size: _size),
+                  label: context.t('اسأل دهبي', 'Ask Dahaby'),
+                  child: Row(
+                    textDirection: _left
+                        ? TextDirection.ltr
+                        : TextDirection.rtl,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _BubbleFace(pulse: _pulse, size: _size),
+                      if (hint) ...[
+                        const SizedBox(width: 8),
+                        _HintBalloon(
+                          width: hintWidth,
+                          text: mover.$1,
+                          onClose: () => setState(() => _hint = false),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// What the assistant says by itself next to its button.
+class _HintBalloon extends StatelessWidget {
+  const _HintBalloon({
+    required this.width,
+    required this.text,
+    required this.onClose,
+  });
+
+  final double width;
+  final String text;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutBack,
+      builder: (context, v, child) => Opacity(
+        opacity: v.clamp(0, 1),
+        child: Transform.scale(scale: 0.8 + 0.2 * v, child: child),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Container(
+          key: const Key('assistant-hint'),
+          width: width,
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Brand.gold.withValues(alpha: 0.45)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.16),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  text,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: onClose,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    LucideIcons.x,
+                    size: 14,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -212,7 +387,7 @@ class _BubbleFace extends StatelessWidget {
               ],
             ),
             child: Builder(
-              builder: (context) => AssistantAvatar(
+              builder: (context) => AssistantOrb(
                 size: size - 5,
                 thinking: context.select((AssistantCubit c) => c.state.sending),
               ),
@@ -311,11 +486,19 @@ class _AssistantPanelState extends State<AssistantPanel> {
                     : ListView.builder(
                         controller: _scroll,
                         padding: const EdgeInsets.all(16),
-                        itemCount:
-                            state.entries.length + (state.sending ? 1 : 0),
-                        itemBuilder: (context, i) => i == state.entries.length
-                            ? const _Typing()
-                            : _Bubble(index: i, entry: state.entries[i]),
+                        itemCount: state.entries.length + 1,
+                        itemBuilder: (context, i) {
+                          if (i < state.entries.length) {
+                            return _Bubble(index: i, entry: state.entries[i]);
+                          }
+                          if (state.sending) return const _Typing();
+                          final last = state.entries.last;
+                          if (last.fromUser) return const SizedBox.shrink();
+                          return _FollowUps(
+                            options: followUps(context, last.steps),
+                            onPick: _send,
+                          );
+                        },
                       ),
               ),
               if (state.error != null)
@@ -341,10 +524,23 @@ class _AssistantPanelState extends State<AssistantPanel> {
                         maxLength: 2000,
                         textInputAction: TextInputAction.send,
                         onSubmitted: (_) => _send(),
-                        decoration: const InputDecoration(
-                          hintText: 'اسأل عن الأسعار أو قول عندك ايه...',
+                        decoration: InputDecoration(
+                          hintText: context.t(
+                            'اسأل عن الأسعار أو قول عندك ايه...',
+                            'Ask about prices or tell me what you own...',
+                          ),
                           counterText: '',
                           isDense: true,
+                          filled: true,
+                          fillColor: scheme.surfaceContainerHigh,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 14,
+                          ),
                         ),
                       ),
                     ),
@@ -362,7 +558,10 @@ class _AssistantPanelState extends State<AssistantPanel> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                 child: Text(
-                  'دهبي بيشرح الأرقام وبس، مش نصيحة بيع أو شرا.',
+                  context.t(
+                    'دهبي بيشرح الأرقام وبس، مش نصيحة بيع أو شرا.',
+                    'Dahaby explains numbers only; it is not advice to buy or sell.',
+                  ),
                   style: text.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -388,7 +587,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
       child: Row(
         children: [
-          AssistantAvatar(
+          AssistantOrb(
             size: 44,
             thinking: context.select((AssistantCubit c) => c.state.sending),
           ),
@@ -398,7 +597,7 @@ class _Header extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'اسأل دهبي',
+                  context.t('دهبي', 'Dahaby'),
                   style: text.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -407,8 +606,11 @@ class _Header extends StatelessWidget {
                   duration: const Duration(milliseconds: 250),
                   child: Text(
                     context.select((AssistantCubit c) => c.state.sending)
-                        ? 'بيشتغل على طلبك...'
-                        : 'وكيل ذكي شايف الأسعار ومحفظتك',
+                        ? context.t('بيشتغل على طلبك...', 'Working on it...')
+                        : context.t(
+                            'مساعدك الذكي · شايف الأسعار ومحفظتك',
+                            'Your AI assistant · sees prices and your portfolio',
+                          ),
                     key: ValueKey(
                       context.select((AssistantCubit c) => c.state.sending),
                     ),
@@ -421,12 +623,12 @@ class _Header extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'محادثة جديدة',
+            tooltip: context.t('محادثة جديدة', 'New chat'),
             icon: const Icon(LucideIcons.refreshCw, size: 20),
             onPressed: context.read<AssistantCubit>().clear,
           ),
           IconButton(
-            tooltip: 'اقفل',
+            tooltip: context.t('اقفل', 'Close'),
             icon: const Icon(LucideIcons.x, size: 20),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
@@ -442,44 +644,191 @@ class _Welcome extends StatelessWidget {
   final ScrollController scroll;
   final void Function(String) onPick;
 
+  String _greeting(BuildContext context) {
+    final h = DateTime.now().hour;
+    final user = context.select((AuthCubit? c) => c?.state.user);
+    final name = user?.name.split(' ').first;
+    final hi = h < 12
+        ? context.t('صباح الخير', 'Good morning')
+        : h < 18
+        ? context.t('أهلاً', 'Hello')
+        : context.t('مساء الخير', 'Good evening');
+    if (name == null || name.isEmpty) return hi;
+    return context.isEn ? '$hi, $name' : '$hi يا $name';
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final mover = _todayMover(context);
     return ListView(
       controller: scroll,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
       children: [
-        const Center(child: AssistantAvatar(size: 84)),
-        const SizedBox(height: 14),
+        const Center(child: AssistantOrb(size: 96)),
+        const SizedBox(height: 18),
         Text(
-          'أهلاً، أنا دهبي',
-          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          _greeting(context),
+          textAlign: TextAlign.center,
+          style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 6),
-        const Text(
-          'اسألني عن أسعار الدهب والفضة والدولار، أو قولي عندك ايه '
-          'وأنا أجهزلك المحفظة وتأكدها انت.',
+        Text(
+          context.t(
+            'أنا دهبي. بشوف الأسعار لحظة بلحظة وبفهم محفظتك. اسألني أي حاجة، أو قولي عندك ايه وأنا أجهزهولك.',
+            'I am Dahaby. I watch prices live and understand your portfolio. Ask me anything, or tell me what you own and I will set it up.',
+          ),
+          textAlign: TextAlign.center,
+          style: text.bodyMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+            height: 1.55,
+          ),
         ),
+        if (mover != null) ...[
+          const SizedBox(height: 16),
+          _InsightCard(text: mover.$1, ask: mover.$2, onPick: onPick),
+        ],
         const SizedBox(height: 18),
-        for (final s in _suggestions)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                alignment: AlignmentDirectional.centerStart,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (icon, s) in _suggestions(context))
+              ActionChip(
+                avatar: Icon(icon, size: 16, color: scheme.primary),
+                label: Text(s),
+                shape: const StadiumBorder(),
+                side: BorderSide(color: scheme.outlineVariant),
+                backgroundColor: scheme.surfaceContainerLowest,
+                onPressed: () => onPick(s),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The biggest move today among gold 21 and the dollar, as a line and a
+/// question to ask about it.
+(String, String)? _todayMover(BuildContext context) {
+  final snap = context.select((PricesCubit? c) => c?.state.snapshot);
+  if (snap == null) return null;
+  (String, double)? best;
+  for (final id in const ['gold21', 'USD', 'gold24', 'EUR', 'silver999']) {
+    final pct = snap.quote(id)?.changePct;
+    if (pct == null) continue;
+    if (best == null || pct.abs() > best.$2.abs()) best = (id, pct);
+  }
+  if (best == null) return null;
+  final (id, pct) = best;
+  final name = context.assetName(id);
+  final up = pct >= 0;
+  final p = '${pct.abs().toStringAsFixed(2)}%';
+  return (
+    context.t(
+      'أكبر حركة النهارده: $name ${up ? 'طالع' : 'نازل'} $p عن قفل امبارح.',
+      'Biggest move today: $name is ${up ? 'up' : 'down'} $p from yesterday\'s close.',
+    ),
+    context.t(
+      'ليه $name ${up ? 'طلع' : 'نزل'} النهارده؟',
+      'Why did $name move today?',
+    ),
+  );
+}
+
+class _InsightCard extends StatelessWidget {
+  const _InsightCard({
+    required this.text,
+    required this.ask,
+    required this.onPick,
+  });
+
+  final String text;
+  final String ask;
+  final void Function(String) onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: Brand.gold.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => onPick(ask),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              const Icon(LucideIcons.zap, color: Brand.gold),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      text,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      ask,
+                      style: TextStyle(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              onPressed: () => onPick(s),
-              child: Text(s),
-            ),
+              Icon(
+                context.isEn
+                    ? LucideIcons.chevronRight
+                    : LucideIcons.chevronLeft,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
           ),
-      ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Chips under the last reply that keep the chat going.
+class _FollowUps extends StatelessWidget {
+  const _FollowUps({required this.options, required this.onPick});
+
+  final List<String> options;
+  final void Function(String) onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 4),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final o in options)
+            ActionChip(
+              key: Key('follow-$o'),
+              avatar: Icon(
+                LucideIcons.cornerDownLeft,
+                size: 14,
+                color: scheme.primary,
+              ),
+              label: Text(o),
+              shape: const StadiumBorder(),
+              side: BorderSide(color: scheme.primary.withValues(alpha: 0.35)),
+              backgroundColor: scheme.primary.withValues(alpha: 0.06),
+              onPressed: () => onPick(o),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -494,11 +843,11 @@ class _Typing extends StatefulWidget {
 /// The avatar thinking, with a line that walks through what an agent does.
 class _TypingState extends State<_Typing> {
   static const _lines = [
-    'بيقرا سؤالك...',
-    'بيشوف الأسعار دلوقتي...',
-    'بيراجع محفظتك...',
-    'بيحسب...',
-    'بيكتب الرد...',
+    ('بيقرا سؤالك...', 'Reading your question...'),
+    ('بيشوف الأسعار دلوقتي...', 'Checking live prices...'),
+    ('بيراجع محفظتك...', 'Looking at your portfolio...'),
+    ('بيحسب...', 'Working it out...'),
+    ('بيكتب الرد...', 'Writing the answer...'),
   ];
   int _i = 0;
   Timer? _timer;
@@ -524,12 +873,12 @@ class _TypingState extends State<_Typing> {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          const AssistantAvatar(size: 30, thinking: true),
+          const AssistantOrb(size: 30, thinking: true),
           const SizedBox(width: 10),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 300),
             child: Text(
-              _lines[_i],
+              context.t(_lines[_i].$1, _lines[_i].$2),
               key: ValueKey(_i),
               style: TextStyle(
                 color: scheme.onSurfaceVariant,
@@ -572,7 +921,7 @@ class _Bubble extends StatelessWidget {
                   runSpacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const AssistantAvatar(size: 24),
+                    const AssistantOrb(size: 24),
                     for (final step in entry.steps) _StepChip(step),
                   ],
                 ),
@@ -581,9 +930,7 @@ class _Bubble extends StatelessWidget {
               margin: const EdgeInsets.symmetric(vertical: 4),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: user
-                    ? scheme.primaryContainer
-                    : scheme.surfaceContainerLowest,
+                color: user ? scheme.onSurface : scheme.surfaceContainerLowest,
                 border: user ? null : Border.all(color: scheme.outlineVariant),
                 borderRadius: BorderRadiusDirectional.only(
                   topStart: const Radius.circular(18),
@@ -592,7 +939,13 @@ class _Bubble extends StatelessWidget {
                   bottomEnd: Radius.circular(user ? 4 : 18),
                 ),
               ),
-              child: SelectableText(entry.text),
+              child: SelectableText(
+                entry.text,
+                style: TextStyle(
+                  color: user ? scheme.surface : scheme.onSurface,
+                  height: 1.55,
+                ),
+              ),
             ),
             for (final p in entry.proposals)
               _ProposalCard(
@@ -618,9 +971,9 @@ class _ProposalCard extends StatelessWidget {
   final Proposal proposal;
   final ProposalStatus status;
 
-  String _describe(List<Holding> holdings) {
+  String _describe(BuildContext context, List<Holding> holdings) {
     String label(Holding h) =>
-        '${quantity(h.quantity)} ${h.asset?.unitAr ?? ''} ${h.asset?.nameAr ?? h.assetId}';
+        '${quantity(h.quantity)} ${h.asset == null ? '' : context.unitName(h.asset!)} ${context.assetName(h.assetId)}';
     Holding? find(String? id) {
       for (final h in holdings) {
         if (h.id == id) return h;
@@ -633,23 +986,35 @@ class _ProposalCard extends StatelessWidget {
         final h = proposal.holding!;
         final price = h.buyPriceEgp == null
             ? ''
-            : ' بسعر ${egp(h.buyPriceEgp)} جنيه لل${h.asset?.isCurrency == true ? 'وحدة' : h.asset?.unitAr}';
-        return 'إضافة ${label(h)}$price';
+            : context.t(
+                ' بسعر ${egp(h.buyPriceEgp)} جنيه للوحدة',
+                ' at ${egp(h.buyPriceEgp)} EGP each',
+              );
+        return context.t('إضافة ${label(h)}$price', 'Add ${label(h)}$price');
       case ProposalType.remove:
         final h = find(proposal.holdingId);
-        return 'مسح ${h == null ? 'عنصر من المحفظة' : label(h)}';
+        return context.t(
+          'مسح ${h == null ? 'عنصر من المحفظة' : label(h)}',
+          'Remove ${h == null ? 'a holding' : label(h)}',
+        );
       case ProposalType.update:
         final h = find(proposal.holdingId);
         final c = proposal.changes;
         final parts = [
           if (c['quantity'] is num)
-            'الكمية ${quantity((c['quantity'] as num).toDouble())}',
+            context.t('الكمية', 'amount') +
+                ' ${quantity((c['quantity'] as num).toDouble())}',
           if (c['buyPriceEgp'] is num)
-            'سعر الشراء ${egp((c['buyPriceEgp'] as num).toDouble())}',
-          if (c['boughtOn'] is String) 'التاريخ ${c['boughtOn']}',
-          if (c['note'] is String) 'الملاحظة',
+            context.t('سعر الشراء', 'buy price') +
+                ' ${egp((c['buyPriceEgp'] as num).toDouble())}',
+          if (c['boughtOn'] is String)
+            '${context.t('التاريخ', 'date')} ${c['boughtOn']}',
+          if (c['note'] is String) context.t('الملاحظة', 'note'),
         ];
-        return 'تعديل ${h == null ? 'عنصر' : assetById(h.assetId)?.nameAr ?? ''}: ${parts.join('، ')}';
+        return context.t(
+          'تعديل ${h == null ? 'عنصر' : context.assetName(h.assetId)}: ${parts.join('، ')}',
+          'Edit ${h == null ? 'holding' : context.assetName(h.assetId)}: ${parts.join(', ')}',
+        );
     }
   }
 
@@ -670,7 +1035,10 @@ class _ProposalCard extends StatelessWidget {
                 const Icon(LucideIcons.wallet, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(_describe(holdings), style: text.bodyMedium),
+                  child: Text(
+                    _describe(context, holdings),
+                    style: text.bodyMedium,
+                  ),
                 ),
               ],
             ),
@@ -682,18 +1050,25 @@ class _ProposalCard extends StatelessWidget {
                   children: [
                     TextButton(
                       onPressed: () => cubit.dismiss(index, proposal),
-                      child: const Text('تجاهل'),
+                      child: Text(context.t('تجاهل', 'Dismiss')),
                     ),
                     FilledButton.tonal(
                       onPressed: () => cubit.confirm(index, proposal),
-                      child: const Text('تأكيد'),
+                      child: Text(context.t('تأكيد', 'Confirm')),
                     ),
                   ],
                 ),
-                ProposalStatus.applied => const _Status('اتسجل في المحفظة ✓'),
-                ProposalStatus.dismissed => const _Status('اتجاهل'),
-                ProposalStatus.failed => const _Status(
-                  'مبقاش ينفع، العنصر اتغير أو اتمسح',
+                ProposalStatus.applied => _Status(
+                  context.t('اتسجل في المحفظة ✓', 'Saved to your portfolio ✓'),
+                ),
+                ProposalStatus.dismissed => _Status(
+                  context.t('اتجاهل', 'Dismissed'),
+                ),
+                ProposalStatus.failed => _Status(
+                  context.t(
+                    'مبقاش ينفع، العنصر اتغير أو اتمسح',
+                    'No longer possible; the holding changed or was removed',
+                  ),
                 ),
               },
             ),
@@ -721,21 +1096,47 @@ class _StepChip extends StatelessWidget {
 
   final String tool;
 
-  static (IconData, String) describe(String tool) => switch (tool) {
-    'get_prices' => (LucideIcons.chartCandlestick, 'شاف الأسعار'),
-    'get_price_history' => (LucideIcons.chartSpline, 'راجع التاريخ'),
-    'get_portfolio' => (LucideIcons.wallet, 'فتح محفظتك'),
-    'convert' => (LucideIcons.arrowLeftRight, 'حوّل العملة'),
-    'propose_add_holding' => (LucideIcons.plus, 'جهّز إضافة'),
-    'propose_update_holding' => (LucideIcons.pencil, 'جهّز تعديل'),
-    'propose_remove_holding' => (LucideIcons.trash2, 'جهّز حذف'),
-    _ => (LucideIcons.wrench, tool),
-  };
+  static (IconData, String) describe(BuildContext context, String tool) =>
+      switch (tool) {
+        'get_prices' => (
+          LucideIcons.chartCandlestick,
+          context.t('شاف الأسعار', 'Checked prices'),
+        ),
+        'get_price_history' => (
+          LucideIcons.chartSpline,
+          context.t('راجع التاريخ', 'Read history'),
+        ),
+        'get_portfolio' => (
+          LucideIcons.wallet,
+          context.t('فتح محفظتك', 'Opened portfolio'),
+        ),
+        'get_breakeven' => (
+          LucideIcons.target,
+          context.t('حسب نقطة التعادل', 'Break-even'),
+        ),
+        'convert' => (
+          LucideIcons.arrowLeftRight,
+          context.t('حوّل العملة', 'Converted'),
+        ),
+        'propose_add_holding' => (
+          LucideIcons.plus,
+          context.t('جهّز إضافة', 'Prepared add'),
+        ),
+        'propose_update_holding' => (
+          LucideIcons.pencil,
+          context.t('جهّز تعديل', 'Prepared edit'),
+        ),
+        'propose_remove_holding' => (
+          LucideIcons.trash2,
+          context.t('جهّز حذف', 'Prepared removal'),
+        ),
+        _ => (LucideIcons.wrench, tool),
+      };
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final (icon, label) = describe(tool);
+    final (icon, label) = describe(context, tool);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(

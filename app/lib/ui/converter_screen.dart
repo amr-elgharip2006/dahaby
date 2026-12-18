@@ -6,9 +6,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../data/assets.dart';
 import '../data/price_snapshot.dart';
 import '../logic/prices_cubit.dart';
+import 'app_header.dart';
 import 'asset_icon.dart';
 import 'calculator_screen.dart' show parseNumber;
 import 'common.dart';
+import 'l10n.dart';
 import 'theme.dart';
 
 /// Which prices a conversion uses.
@@ -83,6 +85,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
   }
 
   void _swap() => setState(() {
+    HapticFeedback.selectionClick();
     final t = _from;
     _from = _to;
     _to = t;
@@ -139,7 +142,13 @@ class _ConverterScreenState extends State<ConverterScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('تحويل العملات')),
+      appBar: DahabyHeader(
+        title: context.t('التحويل', 'Converter'),
+        subtitle: context.t(
+          'حوّل بين 14 عملة بسعر البنك',
+          'Convert 14 currencies at bank rates',
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 130),
         children: [
@@ -161,7 +170,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _Side(
-                  label: 'من',
+                  label: context.t('من', 'From'),
                   code: _from,
                   onPick: () => _pick(true),
                   child: TextField(
@@ -228,7 +237,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
                   ),
                 ),
                 _Side(
-                  label: 'إلى',
+                  label: context.t('إلى', 'To'),
                   code: _to,
                   onPick: () => _pick(false),
                   child: Align(
@@ -248,68 +257,203 @@ class _ConverterScreenState extends State<ConverterScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  rate == null
-                      ? 'مفيش سعر للعملة دي دلوقتي.'
-                      : '1 $_from = ${egp(rate)} $_to\n1 $_to = ${_fine(inverse)} $_from',
-                  style: text.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontFeatures: tabular,
-                    height: 1.6,
+          const SizedBox(height: 14),
+          // Bank or official rate.
+          Container(
+            height: 44,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                for (final (b, label) in [
+                  (RateBasis.bank, context.t('سعر البنك', 'Bank rate')),
+                  (
+                    RateBasis.official,
+                    context.t('السعر الرسمي', 'Official rate'),
                   ),
-                ),
-              ),
-              SegmentedButton<RateBasis>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: RateBasis.bank, label: Text('البنك')),
-                  ButtonSegment(
-                    value: RateBasis.official,
-                    label: Text('الرسمي'),
+                ])
+                  Expanded(
+                    child: GestureDetector(
+                      key: Key('basis-${b.name}'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _basis = b);
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: b == _basis
+                              ? scheme.surfaceContainerLowest
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                          boxShadow: [
+                            if (b == _basis)
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.08),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                          ],
+                        ),
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontWeight: b == _basis
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                            color: b == _basis
+                                ? scheme.onSurface
+                                : scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ],
-                selected: {_basis},
-                onSelectionChanged: (s) => setState(() => _basis = s.first),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final v in const [100, 500, 1000, 5000, 10000])
-                ActionChip(
-                  label: Text(egpWhole(v.toDouble())),
-                  onPressed: () => setState(() => _amount.text = '$v'),
-                ),
-            ],
+          const SizedBox(height: 12),
+          // The rate both ways, and what the bank's spread costs.
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: scheme.outlineVariant.withValues(alpha: 0.6),
+              ),
+            ),
+            child: rate == null
+                ? Text(
+                    context.t(
+                      'مفيش سعر للعملة دي دلوقتي.',
+                      'No rate for this currency right now.',
+                    ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _RateLine(
+                        icon: LucideIcons.arrowRight,
+                        text: '1 $_from = ${_fine(rate)} $_to',
+                      ),
+                      const SizedBox(height: 6),
+                      _RateLine(
+                        icon: LucideIcons.arrowLeft,
+                        text: '1 $_to = ${_fine(inverse)} $_from',
+                      ),
+                      if (_basis == RateBasis.bank &&
+                          amount != null &&
+                          result != null)
+                        Builder(
+                          builder: (context) {
+                            final mid = convert(
+                              amount: amount,
+                              from: _from,
+                              to: _to,
+                              snapshot: snapshot,
+                              basis: RateBasis.official,
+                            );
+                            if (mid == null || mid <= result)
+                              return const SizedBox.shrink();
+                            final cost = mid - result;
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    LucideIcons.info,
+                                    size: 15,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      context.t(
+                                        'فرق البنك عن السعر الرسمي: ${_fine(cost)} $_to (${(cost / mid * 100).toStringAsFixed(2)}%)',
+                                        'Bank spread vs official: ${_fine(cost)} $_to (${(cost / mid * 100).toStringAsFixed(2)}%)',
+                                      ),
+                                      style: text.labelMedium?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final v in const [50, 100, 500, 1000, 5000, 10000])
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: ChoiceChip(
+                      label: Text(egpWhole(v.toDouble())),
+                      selected: amount == v,
+                      showCheckmark: false,
+                      shape: const StadiumBorder(),
+                      onSelected: (_) {
+                        HapticFeedback.selectionClick();
+                        setState(() => _amount.text = '$v');
+                      },
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 18),
           Text(
-            '${amount == null ? '' : quantity(amount)} ${shortName(_from)} بكل العملات',
+            context.t(
+              '${amount == null ? '' : quantity(amount)} ${shortName(_from)} بكل العملات',
+              '${amount == null ? '' : quantity(amount)} ${shortName(_from, en: true)} in every currency',
+            ),
             style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
-          Card(
+          Container(
             clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
             child: Column(
               children: [
                 for (final code in converterCodes)
                   if (code != _from)
                     ListTile(
-                      onTap: () => setState(() => _to = code),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _to = code);
+                      },
                       selected: code == _to,
                       selectedTileColor: scheme.primaryContainer.withValues(
                         alpha: 0.4,
                       ),
                       leading: AssetIcon(code, size: 36),
                       title: Text(
-                        shortName(code),
+                        code == 'EGP'
+                            ? context.t('جنيه مصري', 'Egyptian pound')
+                            : context.assetName(code),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(code),
@@ -338,8 +482,14 @@ class _ConverterScreenState extends State<ConverterScreen> {
           const SizedBox(height: 10),
           Text(
             _basis == RateBasis.bank
-                ? 'بسعر البنك: اللي البنك بيدفعه في العملة اللي معاك، واللي بياخده في العملة اللي عايزها.'
-                : 'بالسعر الرسمي من غير فرق شراء وبيع.',
+                ? context.t(
+                    'بسعر البنك: اللي البنك بيدفعه في العملة اللي معاك، واللي بياخده في العملة اللي عايزها.',
+                    'Bank rate: what the bank pays for the currency you have, and charges for the one you want.',
+                  )
+                : context.t(
+                    'بالسعر الرسمي من غير فرق شراء وبيع.',
+                    'Official mid rate, with no buy/sell spread.',
+                  ),
             style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),
@@ -396,7 +546,7 @@ class _Side extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      code,
+                      code == 'EGP' ? 'EGP' : code,
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
@@ -422,36 +572,98 @@ class _Side extends StatelessWidget {
   }
 }
 
-class _CurrencyPicker extends StatelessWidget {
+class _RateLine extends StatelessWidget {
+  const _RateLine({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Icon(icon, size: 15, color: scheme.primary),
+        const SizedBox(width: 8),
+        Text(
+          text,
+          textDirection: TextDirection.ltr,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            fontFeatures: tabular,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CurrencyPicker extends StatefulWidget {
   const _CurrencyPicker({required this.selected});
 
   final String selected;
 
   @override
+  State<_CurrencyPicker> createState() => _CurrencyPickerState();
+}
+
+class _CurrencyPickerState extends State<_CurrencyPicker> {
+  String _query = '';
+
+  String _name(BuildContext context, String code) => code == 'EGP'
+      ? context.t('جنيه مصري', 'Egyptian pound')
+      : context.assetName(code);
+
+  @override
   Widget build(BuildContext context) {
+    final q = _query.trim().toLowerCase();
+    final codes = [
+      for (final code in converterCodes)
+        if (q.isEmpty ||
+            code.toLowerCase().contains(q) ||
+            _name(context, code).toLowerCase().contains(q))
+          code,
+    ];
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.7,
+      initialChildSize: 0.75,
       maxChildSize: 0.92,
       builder: (context, scroll) => ListView(
         controller: scroll,
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             child: Text(
-              'اختار العملة',
+              context.t('اختار العملة', 'Choose a currency'),
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
           ),
-          for (final code in converterCodes)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(LucideIcons.search, size: 18),
+                hintText: context.t(
+                  'دور باسم العملة أو الكود',
+                  'Search by name or code',
+                ),
+                isDense: true,
+              ),
+            ),
+          ),
+          for (final code in codes)
             ListTile(
               leading: AssetIcon(code, size: 38),
-              title: Text(shortName(code)),
+              title: Text(
+                _name(context, code),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
               subtitle: Text(code),
-              trailing: code == selected
+              trailing: code == widget.selected
                   ? const Icon(LucideIcons.check, color: Brand.gold)
                   : null,
               onTap: () => Navigator.pop(context, code),
