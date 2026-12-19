@@ -4,9 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 
-/// A "liquid glass" surface: the content behind it is blurred and brightened,
-/// with a soft tint, a light rim on the top edge and a deep shadow, so it
-/// reads as a pane of glass floating over the page.
 class LiquidGlass extends StatelessWidget {
   const LiquidGlass({
     super.key,
@@ -22,7 +19,6 @@ class LiquidGlass extends StatelessWidget {
   final double radius;
   final double blur;
 
-  /// Tints the glass, for example gold for the selected tab.
   final Color? tint;
   final EdgeInsetsGeometry padding;
   final bool shadow;
@@ -77,8 +73,6 @@ class LiquidGlass extends StatelessWidget {
   }
 }
 
-/// The thin bright edge that makes glass look like glass: strong on top,
-/// fading down the sides.
 class _RimPainter extends CustomPainter {
   _RimPainter({required this.radius, required this.dark});
 
@@ -113,7 +107,6 @@ class _RimPainter extends CustomPainter {
       old.radius != radius || old.dark != dark;
 }
 
-/// One tab of [GlassTabBar].
 class GlassTab {
   const GlassTab(this.icon, this.selectedIcon, this.label);
   final IconData icon;
@@ -121,8 +114,6 @@ class GlassTab {
   final String label;
 }
 
-/// The floating bottom bar: a pill of glass with a gold glass lens that
-/// slides to the selected tab.
 class GlassTabBar extends StatelessWidget {
   const GlassTabBar({
     super.key,
@@ -156,7 +147,6 @@ class GlassTabBar extends StatelessWidget {
             height: height,
             child: Stack(
               children: [
-                // The lens behind the selected tab.
                 AnimatedAlign(
                   duration: const Duration(milliseconds: 420),
                   curve: Curves.easeOutBack,
