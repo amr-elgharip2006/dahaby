@@ -18,7 +18,6 @@ import 'ticker_tape.dart';
 
 final _time = DateFormat('h:mm a', 'en_US');
 
-/// What the ticker shows, in order.
 const _tickerIds = [
   'gold21',
   'USD',
@@ -33,7 +32,6 @@ const _tickerIds = [
   'KWD',
 ];
 
-/// السوق: every price on one board, with today's move and the last 30 days.
 class MarketScreen extends StatefulWidget {
   const MarketScreen({super.key});
 
@@ -120,7 +118,6 @@ class _MarketScreenState extends State<MarketScreen> {
       );
 }
 
-/// The scrolling tape of prices along the top.
 class _Ticker extends StatelessWidget {
   const _Ticker(this.snapshot, {super.key});
 
@@ -155,7 +152,6 @@ class _Ticker extends StatelessWidget {
   }
 }
 
-/// Gold 21 and the dollar, side by side.
 class _HeroCards extends StatelessWidget {
   const _HeroCards({super.key, required this.snapshot, required this.spark});
 
@@ -181,7 +177,6 @@ class _HeroCards extends StatelessWidget {
   }
 }
 
-/// Every asset that passes the filter and has a price, one row each.
 class _Board extends StatelessWidget {
   const _Board({
     super.key,
@@ -331,7 +326,6 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-/// The world ounce prices in USD and the official dollar rate.
 class _WorldStrip extends StatelessWidget {
   const _WorldStrip(this.world, {super.key});
 
@@ -530,7 +524,6 @@ class _HeroTitle extends StatelessWidget {
   }
 }
 
-/// One world ounce price in USD, with its label.
 class _WorldCell extends StatelessWidget {
   const _WorldCell({super.key, required this.label, required this.value});
 
@@ -558,7 +551,6 @@ class _WorldCell extends StatelessWidget {
   }
 }
 
-/// A board row's price and today's change.
 class _PriceCell extends StatelessWidget {
   const _PriceCell({super.key, required this.quote, required this.format});
 
