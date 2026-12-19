@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 
-/// The Dahaby mark: three gold bars and a sparkle, on gold.
-///
-/// Same geometry as docs/brand/logo.svg, drawn on a 512 grid.
 class DahabyLogo extends StatelessWidget {
   const DahabyLogo({super.key, this.size = 36});
 
@@ -23,9 +20,6 @@ class DahabyLogo extends StatelessWidget {
   }
 }
 
-/// Paints the mark. The app icons use it too (tool/make_icons.dart):
-/// [cornerRadius] 0 gives the square iOS icon, and [background] false with an
-/// [inset] gives Android's adaptive foreground, which the launcher crops.
 class DahabyLogoPainter extends CustomPainter {
   const DahabyLogoPainter({
     this.background = true,
@@ -36,10 +30,8 @@ class DahabyLogoPainter extends CustomPainter {
   final bool background;
   final double cornerRadius;
 
-  /// Share of each side left empty around the mark, 0 to 0.5.
   final double inset;
 
-  // Each bar is a trapezoid: centre x and top y.
   static const _bars = [Offset(256, 206), Offset(170, 312), Offset(342, 312)];
   static const _round = 12.0;
   static const _halfBase = 152 / 2 - _round;
@@ -63,7 +55,6 @@ class DahabyLogoPainter extends CustomPainter {
         ..scale(1 - 2 * inset);
     }
 
-    // Fill plus a round-joined stroke of the same colour rounds the corners.
     final fill = Paint()..color = Brand.ink;
     final edge = Paint()
       ..color = Brand.ink
