@@ -11,7 +11,6 @@ import 'common.dart';
 import 'l10n.dart';
 import 'theme.dart';
 
-/// Reads a number the user typed, allowing Arabic digits and commas.
 double? parseNumber(String raw) {
   const arabic = '٠١٢٣٤٥٦٧٨٩';
   final s = raw
@@ -29,20 +28,15 @@ double? parseNumber(String raw) {
 
 enum CalcMode { quantity, money }
 
-/// What the calculator answers for one asset and one number.
 class CalcResult {
   const CalcResult({this.sellTotal, this.buyTotal, this.refTotal, this.units});
 
-  /// What a dealer or bank pays you for the quantity.
   final double? sellTotal;
 
-  /// What you pay to buy the quantity, with the workmanship fee.
   final double? buyTotal;
 
-  /// The quantity at the world (metals) or official (currencies) price.
   final double? refTotal;
 
-  /// How many units the money buys.
   final double? units;
 
   static CalcResult compute({
@@ -69,7 +63,6 @@ class CalcResult {
   }
 }
 
-/// الحاسبة: "how much is X worth?" and "how much can I buy with Y pounds?".
 class CalculatorScreen extends StatefulWidget {
   const CalculatorScreen({super.key});
 
@@ -227,7 +220,6 @@ class _ModeToggle extends StatelessWidget {
   }
 }
 
-/// The quantity or the money the user has.
 class _InputField extends StatelessWidget {
   const _InputField({
     super.key,
@@ -268,7 +260,6 @@ class _InputField extends StatelessWidget {
   }
 }
 
-/// The workmanship fee per gram, added to the buy price.
 class _FeeField extends StatelessWidget {
   const _FeeField({
     super.key,
@@ -301,7 +292,6 @@ class _FeeField extends StatelessWidget {
   }
 }
 
-/// The answer: totals for a quantity, or units for an amount of money.
 class _CalcOutput extends StatelessWidget {
   const _CalcOutput({
     super.key,
