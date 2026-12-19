@@ -11,9 +11,6 @@ import 'l10n.dart';
 import 'market_screen.dart';
 import 'portfolio_screen.dart';
 
-/// The five tabs under a floating glass bar: market, chart, converter,
-/// portfolio, calculator. The assistant is not a tab; it floats above every
-/// page (see AssistantBubble).
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -55,7 +52,6 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Pages scroll under the glass bar.
       extendBody: true,
       body: IndexedStack(
         index: _tab,
