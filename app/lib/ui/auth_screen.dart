@@ -13,7 +13,6 @@ import 'logo.dart';
 import 'theme.dart';
 import 'user_avatar.dart';
 
-/// Sign in or create an account. Always dark, gold light behind glass.
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
 
@@ -29,7 +28,6 @@ class _AuthScreenState extends State<AuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
 
-  /// Sign-up only: 'm' or 'f' (picks a fitting 3D face) and an optional photo.
   String? _gender;
   Uint8List? _photo;
 
@@ -121,8 +119,6 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 }
 
-/// The dark page around the form: the glowing backdrop, the language button,
-/// the name of the app on top and a note under the form.
 class _AuthLayout extends StatelessWidget {
   const _AuthLayout({super.key, required this.card});
 
@@ -182,7 +178,6 @@ class _AuthLayout extends StatelessWidget {
   }
 }
 
-/// The logo, the app's name and what it does.
 class _AuthTitle extends StatelessWidget {
   const _AuthTitle({super.key});
 
@@ -212,7 +207,6 @@ class _AuthTitle extends StatelessWidget {
   }
 }
 
-/// Sign-up only: the picture, man or woman, and the name.
 class _SignUpExtras extends StatelessWidget {
   const _SignUpExtras({
     super.key,
@@ -341,8 +335,6 @@ class _PasswordField extends StatelessWidget {
   }
 }
 
-/// The server's error, if any, and the gold button. Rebuilds with the sign-in
-/// state.
 class _SubmitArea extends StatelessWidget {
   const _SubmitArea({
     super.key,
@@ -532,7 +524,6 @@ class _ErrorLine extends StatelessWidget {
   }
 }
 
-/// Glowing gold and blue light behind the glass.
 class _Backdrop extends StatelessWidget {
   const _Backdrop({super.key});
 
@@ -559,7 +550,6 @@ class _Backdrop extends StatelessWidget {
   }
 }
 
-/// Shown while the saved sign-in is checked.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
@@ -572,7 +562,6 @@ class SplashScreen extends StatelessWidget {
   }
 }
 
-/// Switches between العربية and English before signing in.
 class _LanguageButton extends StatelessWidget {
   const _LanguageButton({super.key});
 
@@ -595,8 +584,6 @@ class _LanguageButton extends StatelessWidget {
   }
 }
 
-/// Sign-up: a photo (optional) and man or woman, so the account starts with
-/// a face that looks like its owner.
 class _ProfileStart extends StatelessWidget {
   const _ProfileStart({
     super.key,
@@ -629,7 +616,6 @@ class _ProfileStart extends StatelessWidget {
   }
 }
 
-/// The round picture: the photo, the 3D face, or a camera to add one.
 class _PhotoButton extends StatelessWidget {
   const _PhotoButton({
     super.key,
@@ -699,7 +685,6 @@ class _PhotoButton extends StatelessWidget {
   }
 }
 
-/// The small gold camera on the picture's corner.
 class _CameraBadge extends StatelessWidget {
   const _CameraBadge({super.key});
 
@@ -717,7 +702,6 @@ class _CameraBadge extends StatelessWidget {
   }
 }
 
-/// A hint line and the man / woman chips.
 class _GenderChoice extends StatelessWidget {
   const _GenderChoice({
     super.key,
