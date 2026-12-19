@@ -5,7 +5,6 @@ import 'common.dart';
 import 'l10n.dart';
 import 'theme.dart';
 
-/// One turning point for the Egyptian pound against the dollar.
 class PoundEvent {
   const PoundEvent({
     required this.date,
@@ -19,7 +18,6 @@ class PoundEvent {
 
   final DateTime date;
 
-  /// Official EGP per USD just before and right after.
   final double before;
   final double after;
   final String titleAr;
@@ -30,8 +28,6 @@ class PoundEvent {
   double get changePct => (after - before) / before * 100;
 }
 
-/// The big moves since 2016, from the Central Bank of Egypt's official
-/// rate (rounded). Fixed history, so it ships with the app.
 final poundEvents = [
   PoundEvent(
     date: DateTime(2016, 11, 3),
@@ -90,12 +86,9 @@ final poundEvents = [
   ),
 ];
 
-/// "The pound through the years": what the dollar cost then and now, and
-/// the events in between.
 class PoundHistoryCard extends StatelessWidget {
   const PoundHistoryCard({super.key, required this.today});
 
-  /// Today's official EGP per USD, when known.
   final double? today;
 
   @override
@@ -171,7 +164,6 @@ class _HistoryTitle extends StatelessWidget {
   }
 }
 
-/// The dollar before the first float, an arrow, and the dollar today.
 class _ThenAndNow extends StatelessWidget {
   const _ThenAndNow({super.key, required this.start, required this.now});
 
@@ -311,7 +303,6 @@ class _EventRow extends StatelessWidget {
   }
 }
 
-/// The dot for one event, and the line down to the next unless it is last.
 class _TimelineMarker extends StatelessWidget {
   const _TimelineMarker({super.key, required this.last});
 
