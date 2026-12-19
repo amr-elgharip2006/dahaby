@@ -13,25 +13,14 @@ import 'common.dart';
 import 'l10n.dart';
 import 'theme.dart';
 
-/// Which prices a conversion uses.
-enum RateBasis {
-  /// What a bank pays you for what you hand over, and charges you for what
-  /// you get: the real result at a counter.
-  bank,
+enum RateBasis { bank, official }
 
-  /// The official mid rate.
-  official,
-}
-
-/// Every currency the converter offers: the Egyptian pound and the 13 others.
 final List<String> converterCodes = [
   'EGP',
   for (final a in assets)
     if (a.isCurrency) a.id,
 ];
 
-/// Turns [amount] of [from] into [to] through the Egyptian pound.
-/// Null when a needed price is missing.
 double? convert({
   required double amount,
   required String from,
@@ -40,7 +29,6 @@ double? convert({
   RateBasis basis = RateBasis.bank,
 }) {
   if (from == to) return amount;
-  // EGP per unit when handing [code] over, and when getting it.
   double? give(String code) {
     if (code == 'EGP') return 1;
     final q = snapshot?.quote(code);
@@ -59,7 +47,6 @@ double? convert({
   return amount * egpIn / egpOut;
 }
 
-/// التحويل: any currency to any other, at bank or official rates.
 class ConverterScreen extends StatefulWidget {
   const ConverterScreen({super.key});
 
@@ -106,7 +93,6 @@ class _ConverterScreenState extends State<ConverterScreen> {
     });
   }
 
-  /// [amount] of the "from" currency in [code], at the chosen basis.
   double? _convertTo(String code, double? amount, PriceSnapshot? snapshot) =>
       amount == null
       ? null
@@ -181,11 +167,9 @@ class _ConverterScreenState extends State<ConverterScreen> {
   }
 }
 
-/// Small rates (like 1 EGP in KWD) need more decimals.
 String _fine(double? v) =>
     v == null ? '—' : (v < 0.1 ? v.toStringAsFixed(5) : egp(v));
 
-/// The two currencies, with the swap button between them.
 class _ConversionPanel extends StatelessWidget {
   const _ConversionPanel({
     super.key,
@@ -344,7 +328,6 @@ class _SwapDivider extends StatelessWidget {
   }
 }
 
-/// Bank or official rate.
 class _BasisToggle extends StatelessWidget {
   const _BasisToggle({super.key, required this.value, required this.onChanged});
 
@@ -429,7 +412,6 @@ class _BasisOption extends StatelessWidget {
   }
 }
 
-/// The rate both ways, and what the bank's spread costs.
 class _RatesCard extends StatelessWidget {
   const _RatesCard({
     super.key,
@@ -511,8 +493,6 @@ class _RatesCard extends StatelessWidget {
   }
 }
 
-/// What the bank's spread costs against the official rate, when it costs
-/// anything.
 class _SpreadNote extends StatelessWidget {
   const _SpreadNote({
     super.key,
@@ -616,7 +596,6 @@ class _EveryCurrencyTitle extends StatelessWidget {
   }
 }
 
-/// The title and the list of the amount in every other currency.
 class _EveryCurrencySection extends StatelessWidget {
   const _EveryCurrencySection({
     super.key,
@@ -651,7 +630,6 @@ class _EveryCurrencySection extends StatelessWidget {
   }
 }
 
-/// The amount in every other currency; tapping one makes it the target.
 class _EveryCurrencyList extends StatelessWidget {
   const _EveryCurrencyList({
     super.key,
@@ -765,7 +743,6 @@ class _BasisNote extends StatelessWidget {
   }
 }
 
-/// The name shown for a currency code, with the pound named in full.
 String _currencyName(BuildContext context, String code) => code == 'EGP'
     ? context.t('جنيه مصري', 'Egyptian pound')
     : context.assetName(code);
