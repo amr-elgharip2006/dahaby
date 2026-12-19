@@ -51,8 +51,6 @@ List<(IconData, String)> _suggestions(BuildContext context) => [
   ),
 ];
 
-/// Next steps after the agent's last reply: the ones the agent offered
-/// itself, or else a few picked from the tools it used.
 List<FollowUp> followUps(
   BuildContext context,
   List<String> steps, [
@@ -112,12 +110,8 @@ List<FollowUp> followUps(
   return out.take(3).toList();
 }
 
-/// The app's navigator, so the floating assistant can open its sheet from
-/// above every page.
 final appNavigatorKey = GlobalKey<NavigatorState>();
 
-/// Counts the sheets and dialogs on screen, so the floating button can step
-/// aside while one is open. Pages pushed on top keep the button.
 class PopupObserver extends NavigatorObserver {
   static final open = ValueNotifier<int>(0);
 
@@ -137,12 +131,9 @@ class PopupObserver extends NavigatorObserver {
   }
 }
 
-/// Opens the assistant from anywhere: the floating button or a page button.
 abstract final class AssistantLauncher {
-  /// True while the assistant sheet is on screen.
   static final isOpen = ValueNotifier<bool>(false);
 
-  /// Opens the chat. With [ask], sends that question right away.
   static Future<void> open(BuildContext context, {String? ask}) async {
     if (ask != null) context.read<AssistantCubit>().send(ask);
     if (isOpen.value) return;
@@ -168,8 +159,6 @@ abstract final class AssistantLauncher {
   }
 }
 
-/// The floating "ليلى" button. Sits above every page, can be dragged to
-/// either side, and opens the assistant sheet.
 class AssistantBubble extends StatefulWidget {
   const AssistantBubble({super.key});
 
@@ -181,7 +170,6 @@ class _AssistantBubbleState extends State<AssistantBubble>
     with SingleTickerProviderStateMixin {
   static const _size = 58.0;
 
-  /// Distance from the bottom edge, and which side the bubble rests on.
   double _bottom = 100;
   bool _left = true;
   Offset? _drag;
@@ -191,7 +179,6 @@ class _AssistantBubbleState extends State<AssistantBubble>
     duration: const Duration(milliseconds: 2200),
   );
 
-  /// A short line the assistant says by itself, once a session.
   static bool _greeted = false;
   bool _hint = false;
   Timer? _hintTimer;
@@ -233,7 +220,6 @@ class _AssistantBubbleState extends State<AssistantBubble>
     AssistantLauncher.open(context, ask: ask);
   }
 
-  /// Drops the bubble on the nearer side, at the height it was let go.
   void _settle(Size size, double safeBottom) {
     setState(() {
       final at = _drag!;
@@ -305,7 +291,6 @@ class _AssistantBubbleState extends State<AssistantBubble>
   }
 }
 
-/// The bubble's face, with the hint balloon beside it when there is one.
 class _BubbleRow extends StatelessWidget {
   const _BubbleRow({
     super.key,
@@ -321,7 +306,6 @@ class _BubbleRow extends StatelessWidget {
   final Animation<double> pulse;
   final double size;
 
-  /// The hint text, or null when no hint shows.
   final String? hint;
   final double hintWidth;
   final VoidCallback onCloseHint;
@@ -343,7 +327,6 @@ class _BubbleRow extends StatelessWidget {
   }
 }
 
-/// What the assistant says by itself next to its button.
 class _HintBalloon extends StatelessWidget {
   const _HintBalloon({
     super.key,
@@ -469,7 +452,6 @@ class _BubbleFace extends StatelessWidget {
   }
 }
 
-/// The small "AI" tag on the bubble's corner.
 class _AiBadge extends StatelessWidget {
   const _AiBadge({super.key});
 
@@ -495,12 +477,9 @@ class _AiBadge extends StatelessWidget {
   }
 }
 
-/// The chat with "ليلى", the assistant agent. It reads live prices and the
-/// portfolio, and proposes portfolio changes the user confirms here.
 class AssistantPanel extends StatefulWidget {
   const AssistantPanel({super.key, this.scroll});
 
-  /// The sheet's controller, so dragging the list drags the sheet.
   final ScrollController? scroll;
 
   @override
@@ -584,7 +563,6 @@ class _AssistantPanelState extends State<AssistantPanel> {
   }
 }
 
-/// The chat so far, then a typing line or follow-up chips at the end.
 class _Messages extends StatelessWidget {
   const _Messages({
     super.key,
@@ -619,7 +597,6 @@ class _Messages extends StatelessWidget {
   }
 }
 
-/// The text field and the send button.
 class _Composer extends StatelessWidget {
   const _Composer({
     super.key,
@@ -679,7 +656,6 @@ class _Composer extends StatelessWidget {
   }
 }
 
-/// The line under the chat that says this is not advice.
 class _Disclaimer extends StatelessWidget {
   const _Disclaimer({super.key});
 
@@ -835,8 +811,6 @@ class _Welcome extends StatelessWidget {
   }
 }
 
-/// The biggest move today among gold 21 and the dollar, as a line and a
-/// question to ask about it.
 (String, String)? _todayMover(BuildContext context) {
   final snap = context.select((PricesCubit? c) => c?.state.snapshot);
   if (snap == null) return null;
@@ -923,7 +897,6 @@ class _InsightCard extends StatelessWidget {
   }
 }
 
-/// Chips under the last reply that keep the chat going.
 class _FollowUps extends StatelessWidget {
   const _FollowUps({super.key, required this.options, required this.onPick});
 
@@ -966,7 +939,6 @@ class _Typing extends StatefulWidget {
   State<_Typing> createState() => _TypingState();
 }
 
-/// The avatar thinking, with a line that walks through what an agent does.
 class _TypingState extends State<_Typing> {
   static const _lines = [
     ('بيقرا سؤالك...', 'Reading your question...'),
@@ -1217,7 +1189,6 @@ class _Status extends StatelessWidget {
   );
 }
 
-/// One thing the agent did, like "شافت الأسعار".
 class _StepChip extends StatelessWidget {
   const _StepChip(this.tool, {super.key});
 
