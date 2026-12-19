@@ -9,30 +9,23 @@ final _money = NumberFormat('#,##0.00', 'en_US');
 final _whole = NumberFormat('#,##0', 'en_US');
 final _qty = NumberFormat('#,##0.###', 'en_US');
 
-/// EGP amount with two decimals, or a dash.
 String egp(double? v) => v == null ? '—' : _money.format(v);
 
-/// EGP amount rounded to the pound, for totals.
 String egpWhole(double? v) => v == null ? '—' : _whole.format(v);
 
-/// A price the way a market board shows it: whole pounds for big numbers,
-/// two decimals for small ones (currencies, silver).
 String price(double? v) =>
     v == null ? '—' : (v.abs() >= 1000 ? _whole : _money).format(v);
 
 String quantity(double v) => _qty.format(v);
 
-/// "+1,234" / "-1,234", for profit and loss.
 String signedEgp(double v) => '${v >= 0 ? '+' : '-'}${_whole.format(v.abs())}';
 
-/// "+0.45%" / "-0.45%".
 String signedPct(double v) =>
     '${v >= 0 ? '+' : '-'}${v.abs().toStringAsFixed(2)}%';
 
 Color profitColor(BuildContext context, double v) =>
     MarketColors.of(context).forChange(v);
 
-/// Today's move as a filled pill: ▲ +0.45% in green, ▼ -0.45% in red.
 class ChangeBadge extends StatelessWidget {
   const ChangeBadge({super.key, required this.pct, this.dense = false});
 
@@ -83,8 +76,6 @@ class ChangeBadge extends StatelessWidget {
   }
 }
 
-/// A small line chart of recent daily values, green when the period ended
-/// higher than it started and red when lower.
 class Sparkline extends StatelessWidget {
   const Sparkline({
     super.key,
@@ -166,8 +157,6 @@ class _SparkPainter extends CustomPainter {
       old.color != color || old.values != values;
 }
 
-/// Shows a number and briefly tints it green or red when it moves, the way
-/// a market board flashes a changed price.
 class AnimatedNumber extends StatefulWidget {
   const AnimatedNumber({
     super.key,
@@ -232,7 +221,6 @@ class _AnimatedNumberState extends State<AnimatedNumber> {
   }
 }
 
-/// A dot that pulses while prices are live.
 class LiveDot extends StatefulWidget {
   const LiveDot({super.key, required this.color, this.pulse = true});
 
@@ -312,7 +300,6 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
   }
 }
 
-/// A titled card with rows separated by thin dividers.
 class SectionCard extends StatelessWidget {
   const SectionCard({
     super.key,
