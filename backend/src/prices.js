@@ -8,21 +8,10 @@ const DALEELAK_URL =
   'https://getdaleelak.com/api/v1/feed.json?category=currencies,metals';
 const FX_URL = 'https://open.er-api.com/v6/latest/USD';
 
-// gold-api.com throttles anonymous default user agents.
 const HEADERS = { 'user-agent': 'dahaby-backend/0.2' };
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/**
- * Pulls prices from the upstream sources, keeps the latest snapshot in memory
- * and emits 'change' with a new snapshot whenever a number moves.
- *
- * Sources:
- *  - gold-api.com  world gold/silver ounce price in USD, every few seconds.
- *  - Daleelak      Egyptian market buy/sell quotes for metals and currencies,
- *                  about once an hour, plus 30 days of history.
- *  - open.er-api   official exchange rates for every currency, daily.
- */
 export class PriceService extends EventEmitter {
   constructor({
     fetchImpl = fetch,
@@ -43,8 +32,8 @@ export class PriceService extends EventEmitter {
     this.goldOunceUsd = null;
     this.silverOunceUsd = null;
     this.globalAsOf = null;
-    this.official = {}; // currency code -> EGP per unit
-    this.local = {}; // asset id -> { buy, sell }
+    this.official = {};
+    this.local = {};
     this.localAsOf = null;
     this.daleelakEtag = null;
     this.timers = [];
@@ -120,7 +109,6 @@ export class PriceService extends EventEmitter {
     }
   }
 
-  /** Reads Daleelak's feed. Public so tests can feed it a fixture. */
   applyDaleelak(feed) {
     const byId = new Map((feed.assets ?? []).map((a) => [a.id, a]));
     const best = (entry, side) => num(entry?.directions?.[side]?.best?.value);
@@ -129,12 +117,6 @@ export class PriceService extends EventEmitter {
     for (const asset of ASSETS) {
       const entry = byId.get(asset.daleelak);
       if (!entry) continue;
-      // We give prices from the customer's side: buy = what you pay,
-      // sell = what you get. Currencies use Daleelak's benchmark (the usual
-      // bank rate, given from the bank's side): its "best" per direction comes
-      // from different banks, and one stale bank can make buy < sell.
-      // Metals have no benchmark, so they use the best dealer prices, which
-      // Daleelak already gives from the customer's side.
       const bench = asset.kind === 'currency' ? entry.benchmark : null;
       const benchPay = num(bench?.sell);
       const benchGet = num(bench?.buy);
@@ -143,7 +125,6 @@ export class PriceService extends EventEmitter {
       const sell = useBench ? benchGet : best(entry, 'sell');
       if (buy !== null || sell !== null) local[asset.id] = { buy, sell };
 
-      // Daleelak's official rate fills in a currency er-api did not give us.
       const official = num(entry.global?.value);
       if (asset.kind === 'currency' && official && !this.official[asset.id]) {
         this.official[asset.id] = official;
@@ -153,9 +134,6 @@ export class PriceService extends EventEmitter {
         this.history.addPoints(
           asset.id,
           entry.series.map((p) => {
-            // Currencies: the day's benchmark, as above. Otherwise dealers'
-            // lowest asking price is the best price to buy at, and their
-            // highest bid the best price to sell at.
             const pay = num(p.benchSell);
             const get = num(p.benchBuy);
             const bench = asset.kind === 'currency' && pay !== null && get !== null && pay >= get;
@@ -176,7 +154,6 @@ export class PriceService extends EventEmitter {
     }
   }
 
-  /** Builds the snapshot and emits it if any number changed. */
   publish() {
     const usdEgp = this.official.USD ?? null;
     const metals = metalReferencePrices({
@@ -191,7 +168,6 @@ export class PriceService extends EventEmitter {
       const quote = this.local[a.id] ?? {};
       const entry = { buy: quote.buy ?? null, sell: quote.sell ?? null, ref: ref ?? null };
       if (entry.buy !== null || entry.sell !== null || entry.ref !== null) {
-        // Yesterday's close, so the app can show today's change.
         entry.prev = this.history?.previousClose(a.id) ?? null;
         assets[a.id] = entry;
       }
@@ -203,7 +179,6 @@ export class PriceService extends EventEmitter {
         ? { goldOunceUsd: this.goldOunceUsd, silverOunceUsd: this.silverOunceUsd }
         : null;
 
-    // Timestamps are left out: only a moved number counts as a change.
     const fingerprint = JSON.stringify({ usdEgp, world, assets });
     if (fingerprint === this.fingerprint) return;
     this.fingerprint = fingerprint;
@@ -223,7 +198,6 @@ export class PriceService extends EventEmitter {
     this.emit('change', this.snapshot);
   }
 
-  /** Current quote for one asset, or null. */
   quote(assetId) {
     return this.snapshot?.assets?.[assetId] ?? null;
   }
