@@ -11,32 +11,23 @@ import { PortfolioError, parsePortfolio, valuePortfolio } from './portfolio.js';
 import { PushError } from './push.js';
 import { RateLimiter } from './rate-limiter.js';
 
-/**
- * HTTP routes. [agent] is null when no API key is configured; the assistant
- * routes then answer 503.
- */
 export function buildApp({
   prices,
   history,
   longHistory = null,
   accounts = null,
   agent = null,
-  /** A PushCenter, or null when there are no accounts. */
   push = null,
   appKey = null,
   trustProxy = 1,
-  /** Shown on the admin dashboard; never the keys themselves. */
   status = {},
   perClient = new RateLimiter({ limit: 20, windowMs: 60 * 60_000 }),
   daily = new RateLimiter({ limit: 300, windowMs: 24 * 60 * 60_000 }),
   authLimit = new RateLimiter({ limit: 20, windowMs: 15 * 60_000 }),
 }) {
   const app = express();
-  // Hostinger and most hosts sit behind a proxy; this makes req.ip the
-  // caller's address (from X-Forwarded-For) instead of the proxy's.
   app.set('trust proxy', trustProxy);
   app.disable('x-powered-by');
-  // Profile photos are the one bigger body; everything else stays small.
   const smallJson = express.json({ limit: '64kb' });
   const photoJson = express.json({ limit: '450kb' });
   app.use((req, res, next) =>
@@ -55,7 +46,6 @@ export function buildApp({
   const fail = (res, status, message, code) =>
     res.status(status).json(code ? { error: message, code } : { error: message });
 
-  /** The signed-in user from "Authorization: Bearer <token>", or null. */
   const userOf = (req) => {
     const header = req.get('authorization') ?? '';
     const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null;
@@ -64,7 +54,6 @@ export function buildApp({
       : null;
   };
 
-  /** Routes that need a signed-in user put it on req.user. */
   const signedIn = (req, res, next) => {
     if (!accounts) return fail(res, 404, 'accounts are not enabled');
     const found = userOf(req);
@@ -150,7 +139,6 @@ export function buildApp({
     res.sendStatus(204);
   });
 
-  // ---- Admin: the dashboard page and its API ----
   const adminOnly = (req, res, next) =>
     req.user?.isAdmin ? next() : fail(res, 403, 'admins only', 'not_admin');
 
@@ -209,7 +197,6 @@ export function buildApp({
     res.sendStatus(204);
   });
 
-  // ---- Push notifications (Wasla) ----
   const pushRoute = (handler) => async (req, res) => {
     if (!push) return fail(res, 404, 'push is not enabled');
     try {
@@ -277,7 +264,6 @@ export function buildApp({
     }
   });
 
-  // The API documentation page.
   const docs = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'index.html');
   app.get(['/', '/docs'], (_req, res) => res.sendFile(docs));
 
@@ -303,13 +289,11 @@ export function buildApp({
     res.json({ asset, points: history.points(asset, days) });
   });
 
-  // Small daily series for every asset, for the sparklines in the market list.
   app.get('/spark', (req, res) => {
     const days = Math.min(Math.max(parseInt(req.query.days, 10) || 30, 2), 365);
     res.json({ days, assets: history.spark(ASSETS.map((a) => a.id), days) });
   });
 
-  // Weekly official/world prices since March 2024, for the market history page.
   app.get('/history/long', async (req, res) => {
     const id = String(req.query.asset ?? '');
     if (!ASSETS.some((a) => a.id === id)) return fail(res, 400, 'unknown asset');
@@ -319,9 +303,6 @@ export function buildApp({
     res.json({ asset: id, basis: 'official or world price', points: longHistory.series(id) });
   });
 
-  // With accounts on, only signed-in users can use the assistant, and the
-  // limit counts per user. Their saved portfolio is used unless the app sends
-  // a newer one with the question.
   const assistant = (handler) => async (req, res) => {
     if (!agent) return fail(res, 503, 'the assistant is not configured');
     if (appKey && req.get('x-app-key') !== appKey) return fail(res, 401, 'unknown app');
@@ -338,8 +319,6 @@ export function buildApp({
         b.portfolio == null && user
           ? accounts.getPortfolio(user.id).holdings
           : parsePortfolio(b.portfolio);
-      // Who Layla is talking to: first name and gender, so she can greet them
-      // and use the right Arabic forms.
       const me = user ? accounts.profile(user.id) : null;
       const who = me ? { name: me.name, gender: me.gender } : null;
       res.json(await handler(b, portfolio, who));
@@ -366,8 +345,6 @@ export function buildApp({
   );
 
   app.use((_req, res) => fail(res, 404, 'not found'));
-  // Express needs all four arguments to treat this as the error handler.
-  // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {
     if (err.type === 'entity.parse.failed') return fail(res, 400, 'body must be JSON');
     if (err.type === 'entity.too.large') return fail(res, 413, 'body is too large');
@@ -377,7 +354,6 @@ export function buildApp({
   return app;
 }
 
-/** Pushes a snapshot on connect and again every time a price moves. */
 export function attachPriceSocket(server, prices) {
   const wss = new WebSocketServer({ server, path: '/ws' });
   wss.on('connection', (socket) => {
