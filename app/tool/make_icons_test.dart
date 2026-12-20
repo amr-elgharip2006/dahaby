@@ -1,7 +1,3 @@
-// Draws the app icon PNGs from the in-app logo. Run, then generate the
-// platform icons:
-//   flutter test tool/make_icons_test.dart
-//   dart run flutter_launcher_icons
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -20,19 +16,15 @@ Future<void> _write(String path, CustomPainter painter) async {
 
 void main() {
   test('app icons', () async {
-    // Square: iOS and the web round it themselves.
     await _write(
       'assets/icon/icon.png',
       const DahabyLogoPainter(cornerRadius: 0),
     );
-    // Android before 8: the rounded mark as it is.
     await _write('assets/icon/icon_round.png', const DahabyLogoPainter());
-    // Android 8+: the mark alone in the middle; the launcher shapes the rest.
     await _write(
       'assets/icon/foreground.png',
       const DahabyLogoPainter(background: false, inset: 0.2),
     );
-    // The adaptive background: the gold square edge to edge.
     await _write('assets/icon/background.png', const _Gold());
   });
 }
