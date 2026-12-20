@@ -1,10 +1,6 @@
-// Everything a user can hold in their portfolio: gold, silver and foreign
-// currencies. Each asset has one price per unit in EGP.
 
-/** Grams in one troy ounce. */
 export const GRAMS_PER_OUNCE = 31.1035;
 
-/** An Egyptian gold pound is 8 grams of 21K gold. */
 export const GOLD_POUND_GRAMS = 8;
 
 const gold = (id, nameAr, nameEn, karat, daleelak) => ({
@@ -45,13 +41,8 @@ export const ASSETS = [
 export const ASSET_BY_ID = new Map(ASSETS.map((a) => [a.id, a]));
 export const ASSET_IDS = ASSETS.map((a) => a.id);
 
-/** Rounds to two decimals so float noise never counts as a price change. */
 export const round2 = (v) => Math.round(v * 100) / 100;
 
-/**
- * Reference ("world") prices in EGP per unit for metals, from the ounce prices
- * in USD and the official USD/EGP rate.
- */
 export function metalReferencePrices({ goldOunceUsd, silverOunceUsd, usdEgp }) {
   const out = {};
   if (goldOunceUsd && usdEgp) {
@@ -71,10 +62,6 @@ export function metalReferencePrices({ goldOunceUsd, silverOunceUsd, usdEgp }) {
   return out;
 }
 
-/**
- * What one unit is worth if the owner sells it today: the best price a dealer
- * pays, or the reference price when no dealer quote is known.
- */
 export function unitValue(quote) {
   if (!quote) return null;
   return quote.sell ?? quote.ref ?? null;
