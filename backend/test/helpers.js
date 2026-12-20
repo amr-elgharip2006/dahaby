@@ -1,6 +1,5 @@
 import { EventEmitter } from 'node:events';
 
-/** A PriceService stand-in with a fixed snapshot. */
 export function fakePrices(assets = {}) {
   const prices = new EventEmitter();
   prices.snapshot = {
@@ -19,7 +18,6 @@ export function fakePrices(assets = {}) {
   return prices;
 }
 
-/** A Messages API response body. */
 export function message(content, stop_reason = 'end_turn') {
   return {
     id: `msg_${Math.random().toString(36).slice(2)}`,
@@ -33,7 +31,6 @@ export function message(content, stop_reason = 'end_turn') {
   };
 }
 
-/** A fetch that answers Claude API calls from a script and records requests. */
 export function scriptedFetch(responses) {
   const requests = [];
   const fn = async (url, init) => {

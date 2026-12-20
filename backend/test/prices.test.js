@@ -21,8 +21,6 @@ const feed = {
       series: [],
     },
     {
-      // One stale bank makes the "best" quotes cross (pay 53.9 < get 54.12);
-      // the benchmark (bank's side: buy = bank pays you) does not.
       id: 'USD-EGP',
       directions: { buy: { best: { value: 53.9 } }, sell: { best: { value: 54.12 } } },
       benchmark: { buy: 54.02, sell: 54.16 },
@@ -54,19 +52,15 @@ test('builds one snapshot from all three sources', async () => {
   assert.equal(s.usdEgp, 50);
   assert.deepEqual(s.assets.gold21, { buy: 5100, sell: 5000, ref: 4375, prev: 4990 });
   assert.equal(s.assets.EUR.ref, 100);
-  // KWD is missing from er-api here, so Daleelak's official rate fills in.
   assert.deepEqual(s.assets.KWD, { buy: 175, sell: 172, ref: 173, prev: null });
   assert.equal(s.world.goldOunceUsd, 3110.35);
-  // Currencies: what you pay is above what you get, from the benchmark.
   assert.equal(s.assets.USD.buy, 54.16);
   assert.equal(s.assets.USD.sell, 54.02);
   assert.deepEqual(history.points('USD', 5)[0], { date: '2026-12-17', buy: 54.22, sell: 54.08, ref: 54.16 });
 
-  // Daleelak's series is kept: buy = dealers' lowest ask, sell = highest bid.
   assert.deepEqual(history.points('gold21', 5)[0], { date: '2026-12-17', buy: 5090, sell: 4990, ref: 4380 });
   assert.equal(history.points('gold21', 5).at(-1).date, '2026-12-18');
 
-  // Re-publishing the same numbers emits nothing new.
   const count = changes.length;
   await prices.refreshGlobal();
   assert.equal(changes.length, count);

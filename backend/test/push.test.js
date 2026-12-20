@@ -8,7 +8,6 @@ import { HistoryStore } from '../src/history.js';
 import { PushCenter } from '../src/push.js';
 import { fakePrices } from './helpers.js';
 
-/** Records what would be sent; tokens starting with "dead" are gone for good. */
 function fakeSender() {
   const sent = [];
   return {
@@ -93,7 +92,6 @@ test('alerts fire once when the price crosses them, in the device language', asy
   assert.equal((await call('GET', '/alerts', { token })).body.alerts.length, 2);
 
   sender.sent.length = 0;
-  // gold21 buy is 5100: nothing yet.
   assert.equal(await push.checkPrices(fakePrices().snapshot), 0);
   assert.equal(sender.sent.length, 0);
 
@@ -104,19 +102,16 @@ test('alerts fire once when the price crosses them, in the device language', asy
   assert.match(sender.sent[0].message.title, /Gold 21K went above 5,200 EGP/);
   assert.equal(sender.sent[0].message.data.asset, 'gold21');
 
-  // Already fired: not again.
   assert.equal(await push.checkPrices(higher), 0);
   const alerts = (await call('GET', '/alerts', { token })).body.alerts;
   assert.ok(alerts.find((a) => a.asset === 'gold21').firedAt);
   assert.equal(alerts.find((a) => a.asset === 'USD').firedAt, null);
 
-  // Deleting an alert, and someone else's alert is not found.
   const other = await signUp('omar@dahaby.app');
   const usd = alerts.find((a) => a.asset === 'USD');
   assert.equal((await call('DELETE', `/alerts/${usd.id}`, { token: other.token })).status, 404);
   assert.equal((await call('DELETE', `/alerts/${usd.id}`, { token })).status, 204);
 
-  // Signing out on the phone forgets it.
   assert.equal((await call('DELETE', '/me/devices', { token, body: { token: 'phone-token-1' } })).status, 204);
   assert.equal(push.devicesOf(user.id).length, 0);
 });
@@ -139,7 +134,6 @@ test('admins broadcast to every device, and dead tokens are deleted', async () =
   assert.deepEqual(r.body, { devices: 2, sent: 1, failed: 1 });
   assert.equal(push.devicesOf(nour.user.id).length, 1);
 
-  // One user, and the log of what the admin sent.
   const one = await call('POST', `/api/admin/users/${nour.user.id}/push`, {
     token: admin.token,
     body: { title: 'أهلا', body: 'رسالة ليكي' },
@@ -152,7 +146,6 @@ test('admins broadcast to every device, and dead tokens are deleted', async () =
   assert.equal(log[1].to, 'all');
   assert.equal((await call('GET', '/api/admin/push/log', { token: nour.token })).status, 403);
 
-  // The admin's view of one user: no push tokens in it.
   const details = await call('GET', `/api/admin/users/${nour.user.id}`, { token: admin.token });
   assert.equal(details.status, 200);
   assert.equal(details.body.user.email, 'nour@dahaby.app');
@@ -192,7 +185,6 @@ test('the admin sees which phones an account is signed in on', async () => {
       device: 'Chrome <b>on</b> macOS\n',
     })
   ).body;
-  // A later request from the phone can update the name; old app builds send none.
   await call('GET', '/me', { token: u.token, device: 'Xiaomi Redmi Note 9 Pro · Android 13' });
   await call('GET', '/me', { token: web.token });
   await call('PUT', '/me/devices', {

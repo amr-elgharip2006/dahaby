@@ -79,7 +79,6 @@ test('sign up, keep a portfolio on the server, sign out', async () => {
   const saved = (await call('GET', '/portfolio', { token })).json;
   assert.equal(saved.holdings[0].quantity, 10);
 
-  // The assistant needs a sign-in and reads the saved portfolio.
   assert.equal((await call('POST', '/ai/agent', {
     body: { messages: [{ role: 'user', content: 'hi' }] },
   })).status, 401);
@@ -90,11 +89,9 @@ test('sign up, keep a portfolio on the server, sign out', async () => {
   assert.equal(ask.status, 200);
   assert.equal(seen.at(-1)[0].assetId, 'gold21');
 
-  // A cartoon avatar and a photo.
   assert.equal((await call('PATCH', '/me', { token, body: { avatar: 'c3' } })).json.user.avatar, 'c3');
   assert.equal((await call('PATCH', '/me', { token, body: { avatar: 'c99' } })).json.code, 'bad_avatar');
   assert.equal((await call('PATCH', '/me', { token, body: { avatar: 'c17' } })).json.user.avatar, 'c17');
-  // Gender: man or woman, so new faces fit; anything else is refused.
   assert.equal((await call('PATCH', '/me', { token, body: { gender: 'f' } })).json.user.gender, 'f');
   assert.equal((await call('PATCH', '/me', { token, body: { gender: 'x' } })).json.code, 'bad_gender');
   assert.equal((await call('PATCH', '/me', { token, body: { gender: null } })).json.user.gender, null);
@@ -107,7 +104,6 @@ test('sign up, keep a portfolio on the server, sign out', async () => {
   assert.equal((await call('GET', '/me', { token })).json.user.photo, png);
   assert.equal((await call('DELETE', '/me/photo', { token })).json.user.photo, null);
 
-  // Rename, and change the password: other sessions are signed out.
   const renamed = await call('PATCH', '/me', { token, body: { name: '  عمرو أحمد ' } });
   assert.equal(renamed.json.user.name, 'عمرو أحمد');
   assert.equal((await call('PATCH', '/me', { token, body: { name: ' ' } })).json.code, 'bad_name');

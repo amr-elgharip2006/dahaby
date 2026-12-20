@@ -75,7 +75,6 @@ test('assistant routes check the key, the body and the limits', async () => {
   assert.equal(calls.at(-1).portfolio[0].quantity, 5);
 
   assert.equal((await post('/ai/agent', { messages: [{ role: 'user', content: 'boom' }] })).status, 503);
-  // The limit is 4 per caller; every call above that reached the limiter counts.
   assert.equal((await post('/ai/summary', {})).status, 200);
   assert.equal((await post('/ai/summary', {})).status, 429);
 });

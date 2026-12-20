@@ -18,7 +18,7 @@ test('values gold and currencies, with profit only where cost is known', () => {
   assert.equal(v.items[0].profitPct, 11.11);
   assert.equal(v.items[1].valueEgp, 4950);
   assert.equal(v.items[1].profitEgp, null);
-  assert.equal(v.items[2].valueEgp, 550); // no dealer quote, reference price
+  assert.equal(v.items[2].valueEgp, 550);
   assert.equal(v.totalValueEgp, 55500);
   assert.deepEqual(v.valueByKind, { gold: 50000, currency: 5500 });
   assert.equal(v.totalCostEgp, 45600);

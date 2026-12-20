@@ -42,7 +42,7 @@ test('sessions expire, and a blocked account is signed out', async () => {
   let now = new Date('2026-12-18T10:00:00Z');
   const store = new AccountStore({ now: () => now });
   const { user, token } = await store.register({ email: 'a@b.co', password: 'gold-2026', name: 'A' });
-  now = new Date('2027-03-20T10:00:00Z'); // more than 90 days later
+  now = new Date('2027-03-20T10:00:00Z');
   assert.equal(store.userForToken(token), null);
 
   now = new Date('2027-03-20T11:00:00Z');

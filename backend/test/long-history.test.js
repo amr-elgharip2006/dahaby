@@ -34,5 +34,5 @@ test('fetches missing weeks once and serves a series', async () => {
 
   asked.length = 0;
   await long.refresh();
-  assert.deepEqual(asked, ['2024-03-16']); // only the latest again
+  assert.deepEqual(asked, ['2024-03-16']);
 });

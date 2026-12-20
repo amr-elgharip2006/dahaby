@@ -4,12 +4,11 @@ import { test } from 'node:test';
 import { metalReferencePrices, unitValue } from '../src/assets.js';
 
 test('reference prices follow the ounce price, karat and USD rate', () => {
-  // 3110.35 USD per ounce is exactly 100 USD per gram of 24K.
   const p = metalReferencePrices({ goldOunceUsd: 3110.35, silverOunceUsd: 31.1035, usdEgp: 50 });
   assert.equal(p.gold24, 5000);
   assert.equal(p.gold21, 4375);
   assert.equal(p.gold18, 3750);
-  assert.equal(p.goldPound, 35000); // 8 g of 21K
+  assert.equal(p.goldPound, 35000);
   assert.equal(p.silver999, 49.95);
   assert.equal(p.silver925, 46.25);
 });
