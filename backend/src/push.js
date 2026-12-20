@@ -13,14 +13,6 @@ export class PushError extends Error {
   }
 }
 
-/**
- * Push notifications through Wasla: the devices each user signed in on, price
- * alerts, and messages from the admin.
- *
- * [sender] is a Wasla instance (anything with sendMany(devices, message)), or
- * null when no push credentials are set. Devices and alerts are still saved
- * then, so nothing is lost once the credentials are added.
- */
 export class PushCenter {
   constructor({ db, sender = null, now = () => new Date(), log = () => {} }) {
     this.db = db;
@@ -65,16 +57,12 @@ export class PushCenter {
     return this.sender != null;
   }
 
-  // ---- Devices ----
-
-  /** Saves what Wasla.init() returned in the app: { provider, token, env? }. */
   saveDevice(userId, { provider, token, env } = {}, lang = 'ar', model = null) {
     if (!PROVIDERS.has(provider)) throw new PushError(400, 'provider is fcm, hms or apns');
     if (typeof token !== 'string' || token.length < 8 || token.length > 4096) {
       throw new PushError(400, 'token is not valid');
     }
     const cleanEnv = env === 'sandbox' || env === 'production' ? env : null;
-    // A token belongs to one phone: if someone else signs in on it, it moves to them.
     this.db
       .prepare(
         `INSERT INTO devices (token, user_id, provider, env, lang, model, updated_at)
@@ -94,7 +82,6 @@ export class PushCenter {
       );
   }
 
-  /** Forgets a device, e.g. when the user signs out on it. */
   removeDevice(userId, token) {
     this.db.prepare('DELETE FROM devices WHERE user_id = ? AND token = ?').run(userId, String(token));
   }
@@ -106,7 +93,6 @@ export class PushCenter {
       .map((r) => ({ ...r }));
   }
 
-  /** The user's phones for the admin: no tokens, just what and when. */
   devicesFor(userId) {
     return this.db
       .prepare(
@@ -121,8 +107,6 @@ export class PushCenter {
         updatedAt: r.updated_at,
       }));
   }
-
-  // ---- Price alerts ----
 
   listAlerts(userId) {
     return this.db
@@ -165,10 +149,6 @@ export class PushCenter {
     return this.db.prepare('DELETE FROM alerts WHERE user_id = ? AND id = ?').run(userId, id).changes > 0;
   }
 
-  /**
-   * Fires every waiting alert the new prices crossed. Each alert fires once;
-   * it is marked before sending, so a slow send never fires it twice.
-   */
   async checkPrices(snapshot) {
     const assets = snapshot?.assets ?? {};
     const waiting = this.db
@@ -200,9 +180,6 @@ export class PushCenter {
     return due.length;
   }
 
-  // ---- Admin ----
-
-  /** Sends one message to every device. */
   async broadcast(message) {
     const devices = this.db
       .prepare('SELECT provider, token, env FROM devices')
@@ -211,12 +188,10 @@ export class PushCenter {
     return this.#adminSend('all', devices, message);
   }
 
-  /** Sends one message to one user's devices. */
   async sendToUser(userId, message) {
     return this.#adminSend(userId, this.devicesOf(userId), message);
   }
 
-  /** The admin's latest messages, newest first. */
   sentLog(limit = 30) {
     return this.db
       .prepare(
@@ -261,7 +236,6 @@ export class PushCenter {
     };
   }
 
-  /** Sends, then deletes the tokens the providers say are gone for good. */
   async send(devices, message) {
     if (!this.sender || devices.length === 0) return [];
     const list = devices.map(({ provider, token, env }) => (env ? { provider, token, env } : { provider, token }));
@@ -280,7 +254,6 @@ export class PushCenter {
   }
 }
 
-/** The price an alert watches: the buy price, or the reference when there is none. */
 function priceOf(quote) {
   if (!quote) return null;
   return quote.buy ?? quote.ref ?? null;
