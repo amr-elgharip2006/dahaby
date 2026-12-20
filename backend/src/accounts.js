@@ -12,14 +12,11 @@ import { promisify } from 'node:util';
 
 const scrypt = promisify(scryptCallback);
 
-/** How long a sign-in lasts before the user has to sign in again. */
 export const SESSION_DAYS = 90;
 export const MIN_PASSWORD = 8;
 
-/** Faces the app ships: c0 .. c19. */
 export const AVATAR_COUNT = 20;
 
-/** Man or woman, so a new account gets a face that fits. Optional. */
 export const GENDERS = new Set(['m', 'f']);
 
 function checkGender(gender) {
@@ -29,7 +26,6 @@ function checkGender(gender) {
 }
 const MAX_PHOTO_BYTES = 300 * 1024;
 
-/** A refused sign-up or sign-in. [code] is what the app shows a message for. */
 export class AuthError extends Error {
   constructor(status, code, message) {
     super(message);
@@ -40,19 +36,11 @@ export class AuthError extends Error {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/**
- * Users, their sign-in sessions and their portfolios, in one SQLite file.
- *
- * Passwords are stored as scrypt hashes with a random salt. Session tokens are
- * random and only their SHA-256 hash is stored, so a copy of the database
- * cannot be used to sign in.
- */
 export class AccountStore {
   constructor({ file = ':memory:', now = () => new Date(), adminEmails = [] } = {}) {
     if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
     this.now = now;
-    /** Accounts with these emails are admins (set with ADMIN_EMAILS). */
     this.adminEmails = new Set(adminEmails.map(normalizeEmail).filter(Boolean));
     this.db.exec(`
       PRAGMA journal_mode = WAL;
@@ -84,7 +72,6 @@ export class AccountStore {
         PRIMARY KEY (user_id, day)
       );
     `);
-    // Columns added after the first release.
     const columns = new Set(
       this.db.prepare('PRAGMA table_info(users)').all().map((c) => c.name),
     );
@@ -104,7 +91,6 @@ export class AccountStore {
     this.db.close();
   }
 
-  /** Creates an account and signs it in. */
   async register({ email, password, name, gender, device }) {
     const cleanEmail = normalizeEmail(email);
     if (!EMAIL.test(cleanEmail) || cleanEmail.length > 200) {
@@ -134,12 +120,10 @@ export class AccountStore {
     return { user: this.profile(user.id), token: this.startSession(user.id, device) };
   }
 
-  /** Checks the password and starts a new session. */
   async login({ email, password, device }) {
     const row = this.db
       .prepare('SELECT id, email, name, password, disabled FROM users WHERE email = ?')
       .get(normalizeEmail(email));
-    // Hash even when there is no such user, so timing does not reveal emails.
     const ok = await verifyPassword(String(password ?? ''), row?.password ?? DUMMY_HASH);
     if (!row || !ok) {
       throw new AuthError(401, 'bad_credentials', 'wrong email or password');
@@ -148,11 +132,6 @@ export class AccountStore {
     return { user: this.profile(row.id), token: this.startSession(row.id, device) };
   }
 
-  /**
-   * The signed-in user for a token, or null when it is unknown or expired.
-   * [device] is what the app says it runs on ("Xiaomi Redmi Note 9 Pro ·
-   * Android 12"); the session keeps the latest one.
-   */
   userForToken(token, device) {
     if (typeof token !== 'string' || token.length < 20) return null;
     const tokenHash = hashToken(token);
@@ -169,7 +148,6 @@ export class AccountStore {
       this.logout(token);
       return null;
     }
-    // Remember when the user was last active, at most once an hour.
     if (!row.last_seen_at || row.last_seen_at.slice(0, 13) !== now.slice(0, 13)) {
       this.db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run(now, row.id);
     }
@@ -187,7 +165,6 @@ export class AccountStore {
     this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(String(token)));
   }
 
-  /** Everything the app shows about the signed-in user, photo included. */
   profile(userId) {
     const row = this.db
       .prepare('SELECT id, email, name, avatar, photo, gender FROM users WHERE id = ?')
@@ -196,7 +173,6 @@ export class AccountStore {
     return { ...this.withRole(publicUser(row)), avatar: row.avatar ?? null, photo: row.photo ?? null, gender: row.gender ?? null };
   }
 
-  /** Changes the name, the 3D face and/or the gender. */
   updateProfile(userId, { name, avatar, gender } = {}) {
     if (gender !== undefined) {
       this.db.prepare('UPDATE users SET gender = ? WHERE id = ?').run(checkGender(gender), userId);
@@ -215,10 +191,6 @@ export class AccountStore {
     return this.profile(userId);
   }
 
-  /**
-   * Sets the profile photo from base64 JPEG, PNG or WebP bytes (the app
-   * sends a small square), or removes it with null.
-   */
   setPhoto(userId, base64) {
     if (base64 === null) {
       this.db.prepare('UPDATE users SET photo = NULL WHERE id = ?').run(userId);
@@ -232,10 +204,6 @@ export class AccountStore {
     return this.profile(userId);
   }
 
-  /**
-   * Changes the password after checking the current one, and signs out
-   * every other session. [keepToken] stays signed in.
-   */
   async changePassword(userId, { current, next }, keepToken) {
     const row = this.db.prepare('SELECT password FROM users WHERE id = ?').get(userId);
     if (!row || !(await verifyPassword(String(current ?? ''), row.password))) {
@@ -250,7 +218,6 @@ export class AccountStore {
       .run(userId, hashToken(String(keepToken ?? '')));
   }
 
-  /** Deletes the account, its sessions and its portfolio. */
   deleteUser(userId) {
     this.db.prepare('DELETE FROM users WHERE id = ?').run(userId);
   }
@@ -264,7 +231,6 @@ export class AccountStore {
       : { holdings: [], updatedAt: null };
   }
 
-  /** Replaces the user's portfolio. [holdings] must already be validated. */
   savePortfolio(userId, holdings) {
     const updatedAt = this.now().toISOString();
     this.db
@@ -277,7 +243,6 @@ export class AccountStore {
     return { holdings, updatedAt };
   }
 
-  /** Counts one assistant question for today. */
   countAssistant(userId) {
     this.db
       .prepare(
@@ -287,9 +252,6 @@ export class AccountStore {
       .run(userId, this.now().toISOString().slice(0, 10));
   }
 
-  // ---- Admin ----
-
-  /** Numbers for the admin dashboard. */
   stats() {
     const now = this.now();
     const today = now.toISOString().slice(0, 10);
@@ -322,7 +284,6 @@ export class AccountStore {
     };
   }
 
-  /** Users for the admin table, newest first, optionally filtered by [q]. */
   listUsers({ q = '', limit = 50, offset = 0 } = {}) {
     const like = `%${String(q).trim().toLowerCase()}%`;
     const rows = this.db
@@ -352,7 +313,6 @@ export class AccountStore {
     }));
   }
 
-  /** Everything the admin sees about one user, or null. */
   userDetails(userId) {
     const row = this.db
       .prepare(
@@ -365,7 +325,6 @@ export class AccountStore {
       .prepare('SELECT day, assistant FROM usage WHERE user_id = ? ORDER BY day DESC LIMIT 14')
       .all(userId)
       .map((r) => ({ day: r.day, count: r.assistant }));
-    // Where the account is signed in now, most recently used first.
     const signIns = this.db
       .prepare(
         `SELECT device, created_at, COALESCE(last_used_at, created_at) AS used
@@ -388,7 +347,6 @@ export class AccountStore {
     };
   }
 
-  /** Blocks or unblocks an account. Blocking also signs it out everywhere. */
   setDisabled(userId, disabled) {
     const r = this.db
       .prepare('UPDATE users SET disabled = ? WHERE id = ?')
@@ -418,13 +376,11 @@ export class AccountStore {
         cleanDeviceName(device),
         now.toISOString(),
       );
-    // Old sessions of everyone are cleaned up as new ones start.
     this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now.toISOString());
     return token;
   }
 }
 
-/** The device name the app sent, as plain text of at most 80 characters, or null. */
 export const cleanDeviceName = (device) => {
   if (typeof device !== 'string') return null;
   const clean = device.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
