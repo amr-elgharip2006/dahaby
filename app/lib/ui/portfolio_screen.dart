@@ -20,7 +20,6 @@ import 'theme.dart';
 
 final _day = DateFormat('d/M/yyyy', 'en_US');
 
-/// How much the holdings moved today, from yesterday's close.
 double? todayChange(PortfolioValuation valuation, PriceSnapshot? snapshot) {
   double? sum;
   for (final x in valuation.items) {
@@ -31,8 +30,6 @@ double? todayChange(PortfolioValuation valuation, PriceSnapshot? snapshot) {
   return sum;
 }
 
-/// محفظتي: what the user owns, what it is worth today, the profit, and an
-/// AI look at break-even points and scenarios.
 class PortfolioScreen extends StatelessWidget {
   const PortfolioScreen({super.key});
 
@@ -69,7 +66,6 @@ class PortfolioScreen extends StatelessWidget {
   }
 }
 
-/// The total card, the analysis card, then the holdings grouped by kind.
 class _HoldingsList extends StatelessWidget {
   const _HoldingsList({
     super.key,
@@ -120,7 +116,6 @@ class _HoldingsList extends StatelessWidget {
   }
 }
 
-/// The title over one kind of holdings, with what they are worth together.
 class _KindHeader extends StatelessWidget {
   const _KindHeader({super.key, required this.kind, required this.value});
 
@@ -153,15 +148,12 @@ class _KindHeader extends StatelessWidget {
   }
 }
 
-/// The account card: total value, today's move, profit, and how the money is
-/// split between gold, silver and currencies.
 class _TotalCard extends StatelessWidget {
   const _TotalCard({super.key, required this.valuation, required this.today});
 
   final PortfolioValuation valuation;
   final double? today;
 
-  /// The light grey used for every secondary line on the dark card.
   static const _muted = Color(0xFFB9C2D3);
 
   static const _kindColors = {
@@ -230,7 +222,6 @@ class _TotalCard extends StatelessWidget {
   }
 }
 
-/// The big total in pounds on the account card.
 class _TotalValue extends StatelessWidget {
   const _TotalValue({super.key, required this.total});
 
@@ -269,7 +260,6 @@ class _TotalValue extends StatelessWidget {
   }
 }
 
-/// Today's move and the total profit, side by side.
 class _TotalFigures extends StatelessWidget {
   const _TotalFigures({
     super.key,
@@ -308,7 +298,6 @@ class _TotalFigures extends StatelessWidget {
   }
 }
 
-/// One small box on the account card: a label and a signed amount.
 class _Figure extends StatelessWidget {
   const _Figure({
     super.key,
@@ -355,7 +344,6 @@ class _Figure extends StatelessWidget {
   }
 }
 
-/// A bar and a legend showing how the money splits between kinds.
 class _KindSplit extends StatelessWidget {
   const _KindSplit({super.key, required this.byKind, required this.total});
 
@@ -415,8 +403,6 @@ class _KindSplit extends StatelessWidget {
   }
 }
 
-/// "حلل محفظتي": asks the agent for break-even points, past ranges and
-/// what-if scenarios. Framed as numbers, never advice or a forecast.
 class _AnalysisCard extends StatefulWidget {
   const _AnalysisCard({super.key});
 
@@ -509,7 +495,6 @@ class _AnalysisCardState extends State<_AnalysisCard> {
   }
 }
 
-/// Layla's face with the title and what the analysis covers.
 class _AnalysisHeader extends StatelessWidget {
   const _AnalysisHeader({super.key});
 
@@ -549,7 +534,6 @@ class _AnalysisHeader extends StatelessWidget {
   }
 }
 
-/// Starts the analysis; shows a spinner while it runs.
 class _AnalyseButton extends StatelessWidget {
   const _AnalyseButton({
     super.key,
@@ -612,7 +596,6 @@ class _HoldingCard extends StatelessWidget {
       if (h.boughtOn != null) _day.format(h.boughtOn!),
     ].join(' · ');
 
-    // How far the price is from what the user paid.
     final unit = item.unitValue;
     final paid = h.buyPriceEgp;
     final breakEven = unit == null || paid == null || unit == 0
@@ -655,7 +638,6 @@ class _HoldingCard extends StatelessWidget {
   }
 }
 
-/// The holding's name, amount and purchase details, and its note.
 class _HoldingTitle extends StatelessWidget {
   const _HoldingTitle({
     super.key,
@@ -694,7 +676,6 @@ class _HoldingTitle extends StatelessWidget {
   }
 }
 
-/// What the holding is worth, with the profit or else today's change.
 class _HoldingWorth extends StatelessWidget {
   const _HoldingWorth({super.key, required this.item, required this.todayPct});
 
@@ -732,7 +713,6 @@ class _HoldingWorth extends StatelessWidget {
   }
 }
 
-/// How far the price is above what was paid, or how far it has to rise.
 class _BreakEvenNote extends StatelessWidget {
   const _BreakEvenNote({
     super.key,
@@ -836,7 +816,6 @@ class _Empty extends StatelessWidget {
   }
 }
 
-/// Add or edit a holding. Saves through [PortfolioCubit].
 Future<void> showHoldingSheet(BuildContext context, {Holding? existing}) {
   final cubit = context.read<PortfolioCubit>();
   return showModalBottomSheet<void>(
@@ -977,13 +956,11 @@ class _HoldingFormState extends State<_HoldingForm> {
   }
 }
 
-/// Save, and Delete when editing a holding that exists.
 class _FormButtons extends StatelessWidget {
   const _FormButtons({super.key, required this.onSave, this.onDelete});
 
   final VoidCallback onSave;
 
-  /// Null when adding, so there is nothing to delete.
   final VoidCallback? onDelete;
 
   @override
@@ -1006,7 +983,6 @@ class _FormButtons extends StatelessWidget {
   }
 }
 
-/// A free note about the holding, up to 200 characters.
 class _NoteField extends StatelessWidget {
   const _NoteField({super.key, required this.controller});
 
@@ -1024,7 +1000,6 @@ class _NoteField extends StatelessWidget {
   }
 }
 
-/// The optional price paid per unit, used to work out the profit.
 class _BuyPriceField extends StatelessWidget {
   const _BuyPriceField({
     super.key,
@@ -1055,7 +1030,6 @@ class _BuyPriceField extends StatelessWidget {
   }
 }
 
-/// A validated text field that takes only a positive decimal number.
 class _NumberField extends StatelessWidget {
   const _NumberField({
     super.key,
@@ -1090,7 +1064,6 @@ class _NumberField extends StatelessWidget {
   }
 }
 
-/// Picks which asset the holding is.
 class _AssetDropdown extends StatelessWidget {
   const _AssetDropdown({
     super.key,
@@ -1120,7 +1093,6 @@ class _AssetDropdown extends StatelessWidget {
   }
 }
 
-/// Shows the purchase date, and opens a date picker to change it.
 class _PurchaseDateButton extends StatelessWidget {
   const _PurchaseDateButton({
     super.key,
