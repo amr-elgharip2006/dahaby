@@ -3,16 +3,11 @@ import path from 'node:path';
 
 import { ASSETS, metalReferencePrices, round2 } from './assets.js';
 
-/** The first day the daily archive has. */
 export const LONG_START = '2024-03-02';
 
 const archiveUrl = (date) =>
   `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${date}/v1/currencies/usd.min.json`;
 
-/**
- * Turns one day of the archive (rates against 1 USD) into official / world
- * EGP prices for every asset. Null for assets the day lacks.
- */
 export function pricesFromUsdRates(rates) {
   const egp = rates?.egp;
   if (!egp) return {};
@@ -31,7 +26,6 @@ export function pricesFromUsdRates(rates) {
   return { ...out, ...metals };
 }
 
-/** Every [stepDays]-th day from [from] to [to], plus [to] itself. */
 export function sampleDates(from, to, stepDays = 7) {
   const out = [];
   const end = new Date(`${to}T00:00:00Z`);
@@ -42,18 +36,12 @@ export function sampleDates(from, to, stepDays = 7) {
   return out;
 }
 
-/**
- * Weekly official and world prices since March 2024, from a public daily
- * archive. Past days never change, so they are kept on disk and fetched
- * once; only the latest day is fetched again.
- */
 export class LongHistory {
   constructor({ file = null, fetch = globalThis.fetch, now = () => new Date(), log = () => {} } = {}) {
     this.file = file;
     this.fetch = fetch;
     this.now = now;
     this.log = log;
-    /** date -> prices */
     this.days = new Map();
     this.loaded = false;
     this.pending = null;
@@ -68,7 +56,6 @@ export class LongHistory {
       const saved = JSON.parse(await readFile(this.file, 'utf8'));
       for (const [date, prices] of Object.entries(saved)) this.days.set(date, prices);
     } catch {
-      // First run.
     }
     this.loaded = true;
   }
@@ -79,7 +66,6 @@ export class LongHistory {
     await writeFile(this.file, JSON.stringify(Object.fromEntries(this.days)));
   }
 
-  /** Fetches the days still missing. Runs once at a time. */
   refresh() {
     this.pending ??= this.#refresh().finally(() => {
       this.pending = null;
@@ -89,7 +75,6 @@ export class LongHistory {
 
   async #refresh() {
     await this.load();
-    // The archive publishes a day after it ends.
     const yesterday = new Date(this.now().getTime() - 24 * 60 * 60_000).toISOString().slice(0, 10);
     const wanted = sampleDates(LONG_START, yesterday).filter(
       (d) => d === yesterday || !this.days.has(d),
@@ -122,7 +107,6 @@ export class LongHistory {
     }
   }
 
-  /** The series of one asset, oldest first. */
   series(assetId) {
     return [...this.days.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
