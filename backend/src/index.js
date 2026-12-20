@@ -11,22 +11,6 @@ import { PriceService } from './prices.js';
 import { PushCenter } from './push.js';
 import { RateLimiter } from './rate-limiter.js';
 
-// Configuration comes from environment variables:
-//   PORT                  port to listen on (default 8080)
-//   ANTHROPIC_API_KEY     Claude API key. Without it the assistant answers 503.
-//   CLAUDE_MODEL          model id (default claude-opus-5-5)
-//   CLAUDE_EFFORT         low | medium | high (default medium)
-//   ADMIN_EMAILS          comma-separated emails whose accounts can open /admin
-//   APP_KEY               optional; when set, assistant calls must send it in x-app-key
-//   AI_PER_CLIENT_HOURLY  assistant requests per caller per hour (default 20)
-//   AI_DAILY_LIMIT        assistant requests per day for everyone together (default 300)
-//   TRUST_PROXY           proxy hops in front of the app (default 1)
-//   DATA_DIR              where the database and price history are saved (default ./data)
-//   GLOBAL_POLL_SECONDS   how often to poll the world price (default 15)
-// Push notifications (Wasla). Set the ones you use; with none, push is off:
-//   FCM_SERVICE_ACCOUNT   path to the Firebase service account JSON
-//   HMS_APP_ID, HMS_APP_SECRET                 Huawei Push Kit
-//   APNS_KEY_FILE, APNS_KEY_ID, APNS_TEAM_ID, APNS_BUNDLE_ID   Apple
 const env = process.env;
 const int = (v, fallback) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : fallback);
 const log = (message) => console.log(`${new Date().toISOString()} ${message}`);
@@ -58,7 +42,6 @@ const longHistory = new LongHistory({
   file: path.join(dataDir, 'long-history.json'),
   log: (m) => console.warn(m),
 });
-// Fill it in the background, then once a day.
 longHistory.refresh().catch(() => {});
 const longTimer = setInterval(() => longHistory.refresh().catch(() => {}), 24 * 60 * 60_000);
 longTimer.unref();
@@ -110,7 +93,6 @@ const shutdown = async () => {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
-/** A Wasla sender for the providers that have credentials, or null. */
 async function pushSender() {
   const options = {};
   if (env.FCM_SERVICE_ACCOUNT) {
