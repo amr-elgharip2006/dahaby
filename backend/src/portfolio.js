@@ -6,10 +6,6 @@ export class PortfolioError extends Error {}
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 
-/**
- * Checks the portfolio the app sent. It is the user's own data and lives only
- * on their phone; the server reads it for one request and never stores it.
- */
 export function parsePortfolio(raw) {
   if (raw == null) return [];
   if (!Array.isArray(raw)) throw new PortfolioError('portfolio must be a list');
@@ -42,10 +38,6 @@ export function parsePortfolio(raw) {
   });
 }
 
-/**
- * Values every holding at today's prices. Value uses what a dealer would pay
- * the owner today (the "sell" side), falling back to the reference price.
- */
 export function valuePortfolio(holdings, quoteFor) {
   const items = holdings.map((h) => {
     const asset = ASSET_BY_ID.get(h.assetId);
@@ -82,7 +74,6 @@ export function valuePortfolio(holdings, quoteFor) {
     items,
     totalValueEgp: sum(priced, 'valueEgp'),
     valueByKind: byKind,
-    // Profit only counts holdings with a known purchase price.
     totalCostEgp: withCost.length ? cost : null,
     totalProfitEgp: withCost.length ? profit : null,
     totalProfitPct: withCost.length && cost ? round2((profit / cost) * 100) : null,
