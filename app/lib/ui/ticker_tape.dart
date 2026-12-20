@@ -4,7 +4,6 @@ import 'package:flutter/scheduler.dart';
 import 'common.dart';
 import 'theme.dart';
 
-/// One entry on the ticker: a name, a price and today's move.
 class TickerItem {
   const TickerItem(this.label, this.value, {this.pct, this.unit = ''});
 
@@ -14,14 +13,11 @@ class TickerItem {
   final String unit;
 }
 
-/// A dark strip of prices that scrolls by on its own, like the board at the
-/// stock exchange. Stops moving when the system asks for no animations.
 class TickerTape extends StatefulWidget {
   const TickerTape({super.key, required this.items, this.speed = 34});
 
   final List<TickerItem> items;
 
-  /// Pixels per second.
   final double speed;
 
   @override
@@ -51,7 +47,6 @@ class _TickerTapeState extends State<TickerTape>
     final dt = (elapsed - _last).inMicroseconds / 1e6;
     _last = elapsed;
     if (_dragging || !_scroll.hasClients || widget.items.isEmpty) return;
-    // Wait until the list has been laid out once.
     if (!_scroll.position.hasContentDimensions) return;
     _scroll.jumpTo(_scroll.offset + widget.speed * dt);
   }
