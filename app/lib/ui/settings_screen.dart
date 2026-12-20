@@ -15,12 +15,10 @@ import 'l10n.dart';
 import 'theme.dart';
 import 'user_avatar.dart';
 
-/// Opens settings as a page that slides in, like any app.
 void openSettings(BuildContext context) {
   context.push(AppRoutes.settings);
 }
 
-/// The account, the look, the language and signing out.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -412,7 +410,6 @@ class _PasswordSheetState extends State<_PasswordSheet> {
   }
 }
 
-/// A titled, rounded group of rows, like iOS settings.
 class _Group extends StatelessWidget {
   const _Group({super.key, this.title, required this.children});
 
@@ -580,7 +577,6 @@ class _Tag extends StatelessWidget {
   }
 }
 
-/// The picture (tap to change it), the name with an admin tag, and the email.
 class _ProfileHeader extends StatelessWidget {
   const _ProfileHeader({
     super.key,
@@ -645,7 +641,6 @@ class _ProfileHeader extends StatelessWidget {
   }
 }
 
-/// The small camera on the corner of the profile picture.
 class _CameraBadge extends StatelessWidget {
   const _CameraBadge({super.key});
 
@@ -664,7 +659,6 @@ class _CameraBadge extends StatelessWidget {
   }
 }
 
-/// Small grey text at the end of a row.
 class _RowNote extends StatelessWidget {
   const _RowNote(this.text, {super.key});
 
@@ -727,7 +721,6 @@ class _AccountGroup extends StatelessWidget {
   }
 }
 
-/// Light, dark or follow the phone.
 class _AppearanceGroup extends StatelessWidget {
   const _AppearanceGroup({super.key});
 
@@ -767,7 +760,6 @@ class _AppearanceGroup extends StatelessWidget {
   }
 }
 
-/// العربية or English.
 class _LanguageGroup extends StatelessWidget {
   const _LanguageGroup({super.key});
 
@@ -822,7 +814,6 @@ class _AssistantGroup extends StatelessWidget {
   }
 }
 
-/// Where the prices come from, the version, and that Layla gives no advice.
 class _AboutGroup extends StatelessWidget {
   const _AboutGroup({super.key});
 
@@ -866,13 +857,11 @@ class _AboutGroup extends StatelessWidget {
   }
 }
 
-/// Man or woman, which picks the set of 3D faces.
 class _GenderPicker extends StatelessWidget {
   const _GenderPicker({super.key, required this.gender, this.onChanged});
 
   final String? gender;
 
-  /// Null while the sheet is busy.
   final ValueChanged<String>? onChanged;
 
   @override
@@ -905,7 +894,6 @@ class _GenderPicker extends StatelessWidget {
   }
 }
 
-/// The 3D faces to pick from, the chosen one ringed in gold.
 class _CartoonGrid extends StatelessWidget {
   const _CartoonGrid({
     super.key,
@@ -917,7 +905,6 @@ class _CartoonGrid extends StatelessWidget {
   final Iterable<int> cartoons;
   final int current;
 
-  /// Null while the sheet is busy.
   final ValueChanged<int>? onPick;
 
   @override
@@ -953,7 +940,6 @@ class _CartoonGrid extends StatelessWidget {
   }
 }
 
-/// Signing out, and under it a quiet button to delete the account.
 class _SignOutSection extends StatelessWidget {
   const _SignOutSection({
     super.key,
@@ -997,7 +983,6 @@ class _SignOutSection extends StatelessWidget {
   }
 }
 
-/// A spinner while the avatar sheet works, and its error if it failed.
 class _SheetStatus extends StatelessWidget {
   const _SheetStatus({super.key, required this.busy, this.error});
 
@@ -1029,7 +1014,6 @@ class _SheetStatus extends StatelessWidget {
   }
 }
 
-/// The avatar sheet's title and what it offers.
 class _AvatarSheetTitle extends StatelessWidget {
   const _AvatarSheetTitle({super.key});
 
