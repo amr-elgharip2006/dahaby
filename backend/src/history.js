@@ -3,17 +3,12 @@ import path from 'node:path';
 
 const MAX_DAYS = 3650;
 
-/**
- * Daily price history per asset, kept on disk so it survives restarts and
- * grows from the day the server starts. Each day holds the last buy/sell/ref
- * seen that day.
- */
 export class HistoryStore {
   constructor({ file = null, now = () => new Date(), log = () => {} } = {}) {
     this.file = file;
     this.now = now;
     this.log = log;
-    this.days = {}; // assetId -> { 'YYYY-MM-DD': { buy, sell, ref } }
+    this.days = {};
     this.dirty = false;
     this.timer = null;
   }
@@ -28,7 +23,6 @@ export class HistoryStore {
     }
   }
 
-  /** Writes to disk at most once per [intervalMs] while there are changes. */
   startAutoSave(intervalMs = 60_000) {
     this.timer = setInterval(() => this.save(), intervalMs);
     this.timer.unref?.();
@@ -53,7 +47,6 @@ export class HistoryStore {
     }
   }
 
-  /** Merges points from an upstream series (Daleelak's 30 days). */
   addPoints(assetId, points) {
     const days = (this.days[assetId] ??= {});
     for (const p of points) {
@@ -69,7 +62,6 @@ export class HistoryStore {
     this.dirty = true;
   }
 
-  /** Stores the latest prices as today's point for every asset. */
   recordToday(assets) {
     const today = this.now().toISOString().slice(0, 10);
     for (const [id, q] of Object.entries(assets)) {
@@ -77,7 +69,6 @@ export class HistoryStore {
     }
   }
 
-  /** The last [days] daily points for an asset, oldest first. */
   points(assetId, days = 30) {
     const all = this.days[assetId] ?? {};
     return Object.keys(all)
@@ -86,10 +77,6 @@ export class HistoryStore {
       .map((date) => ({ date, ...all[date] }));
   }
 
-  /**
-   * The asset's value on the last recorded day before today: what the
-   * market closed at yesterday. Null when there is no earlier day.
-   */
   previousClose(assetId) {
     const today = this.now().toISOString().slice(0, 10);
     const all = this.days[assetId] ?? {};
@@ -101,7 +88,6 @@ export class HistoryStore {
     return null;
   }
 
-  /** The value of every asset for each of the last [days] days, oldest first. */
   spark(assetIds, days = 30) {
     const out = {};
     for (const id of assetIds) {
@@ -121,7 +107,6 @@ export class HistoryStore {
   }
 }
 
-/** What one unit was worth that day: the dealer's price, else the reference. */
 function dayValue(p) {
   return p?.sell ?? p?.ref ?? null;
 }
