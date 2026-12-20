@@ -45,7 +45,6 @@ void main() {
     );
     expect(find.text('The pound through the years'), findsOneWidget);
     expect(find.text('The March 2024 float'), findsOneWidget);
-    // 1000 pounds bought 113 dollars before the first float, 20 at 50.
     expect(find.textContaining('113 dollars'), findsOneWidget);
     expect(find.textContaining('buys 20 today'), findsOneWidget);
     expect(poundEvents.last.changePct, closeTo(60.2, 0.1));
@@ -100,7 +99,6 @@ void main() {
     expect(cubit.state.points, weeks);
 
     await cubit.load(days: 90);
-    // The last 90 days of weekly points: 13 weeks and the last one.
     expect(cubit.state.points.length, 13);
     expect(cubit.state.points.last, weeks.last);
     verifyNever(() => repo.history(any(), days: any(named: 'days')));

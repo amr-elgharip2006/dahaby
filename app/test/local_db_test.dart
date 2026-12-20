@@ -11,7 +11,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// A server that is never there: every request fails as if offline.
 Dio _offline() => Dio(
   BaseOptions(
     baseUrl: 'http://127.0.0.1:1',

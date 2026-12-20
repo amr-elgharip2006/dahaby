@@ -12,7 +12,6 @@ void main() {
     SettingsCubit(before).setMode(ThemeMode.dark);
     LocaleCubit(before).set('en');
 
-    // A new store reads what the last one saved, like a reopened app.
     final after = PrefsSettingsStore(await SharedPreferences.getInstance());
     expect(SettingsCubit(after).state, ThemeMode.dark);
     expect(LocaleCubit(after).state, const Locale('en'));

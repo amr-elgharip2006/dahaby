@@ -38,7 +38,6 @@ final _snapshot = PriceSnapshot(
   },
 );
 
-/// Market boards animate forever; tests ask for no animations.
 void _noAnimations(WidgetTester tester) {
   tester.platformDispatcher.accessibilityFeaturesTestValue =
       const FakeAccessibilityFeatures(disableAnimations: true);
@@ -165,10 +164,9 @@ void main() {
     );
     await tester.tap(find.text('افتح'));
     await tester.pumpAndSettle();
-    expect(find.text('5,100'), findsOneWidget); // you pay
-    expect(find.text('100.00'), findsOneWidget); // spread
+    expect(find.text('5,100'), findsOneWidget);
+    expect(find.text('100.00'), findsOneWidget);
     expect(find.text('أعلى سعر'), findsOneWidget);
-    // Over the period: 4,900 -> 5,000.
     expect(find.textContaining('+2.04%'), findsOneWidget);
   });
 
@@ -207,7 +205,6 @@ void main() {
     expect(find.textContaining('أنا ليلى'), findsOneWidget);
     expect(AssistantLauncher.isOpen.value, isTrue);
 
-    // The button steps aside while a sheet is open.
     final scale = find.ancestor(
       of: find.byKey(const Key('assistant-bubble')),
       matching: find.byType(AnimatedScale),

@@ -75,7 +75,7 @@ void main() {
       expect(v.items[0].profit, 5000);
       expect(v.items[0].profitPct, closeTo(11.11, 0.01));
       expect(v.items[1].profit, isNull);
-      expect(v.items[2].value, 550); // reference price, no dealer quote
+      expect(v.items[2].value, 550);
       expect(v.totalValue, 55500);
       expect(v.totalCost, 45600);
       expect(v.totalProfit, 4950);
@@ -136,7 +136,6 @@ void main() {
       expect(cubit.state.first.quantity, 50);
       expect(cubit.state.first.buyPriceEgp, 48);
       expect(cubit.state.last.id, isNot('new'));
-      // The holding is gone now, so the same proposal no longer applies.
       expect(await cubit.apply(remove), isFalse);
     });
   });
@@ -175,10 +174,8 @@ void main() {
     expect(find.text('ذهب عيار 21'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('دولار أمريكي'), 200);
     expect(find.text('دولار أمريكي'), findsOneWidget);
-    // How far the gold is from what was paid.
     expect(find.textContaining('فوق سعر شرائك'), findsWidgets);
 
-    // Add a holding through the form.
     await tester.tap(find.byKey(const Key('add-holding')));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, 'الكمية'), '3');

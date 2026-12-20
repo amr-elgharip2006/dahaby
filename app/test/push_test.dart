@@ -22,7 +22,6 @@ class FakeChannel implements PushChannel {
   Future<PushNote?> initial() async => null;
 }
 
-/// A Dio that answers from [reply] and records each request.
 Dio fakeDio(List<RequestOptions> seen, Object? Function(RequestOptions) reply) {
   final dio = Dio(BaseOptions(baseUrl: 'http://test'));
   dio.interceptors.add(

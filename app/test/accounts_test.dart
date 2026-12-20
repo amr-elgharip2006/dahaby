@@ -8,7 +8,6 @@ import 'package:dahaby/ui/converter_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Answers Dio requests from a function, recording what was sent.
 class _FakeAdapter implements HttpClientAdapter {
   _FakeAdapter(this.answer);
   final ResponseBody Function(RequestOptions) answer;
@@ -62,7 +61,6 @@ void main() {
       expect(cubit.state.user?.name, 'عمرو');
       expect(tokens.token, 'secret-token');
 
-      // A fresh start uses the saved token.
       final again = AuthCubit(AuthRepository(dio, tokens));
       addTearDown(again.close);
       await again.start();

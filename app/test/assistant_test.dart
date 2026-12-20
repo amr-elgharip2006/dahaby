@@ -13,7 +13,6 @@ class _MemoryStore implements PortfolioStore {
   Future<void> write(List<Holding> holdings) async => saved = holdings;
 }
 
-/// Answers Dio requests from a function, recording what was sent.
 class _FakeAdapter implements HttpClientAdapter {
   _FakeAdapter(this.answer);
   final ResponseBody Function(RequestOptions) answer;
@@ -67,10 +66,7 @@ void main() {
     final reply = cubit.state.entries.last;
     expect(reply.fromUser, isFalse);
     expect(reply.steps, ['get_prices', 'propose_add_holding']);
-    expect(
-      reply.proposals.single.type,
-      ProposalType.add,
-    ); // unknown type dropped
+    expect(reply.proposals.single.type, ProposalType.add);
 
     await cubit.confirm(1, reply.proposals.single);
     expect(portfolio.state.single.quantity, 10);

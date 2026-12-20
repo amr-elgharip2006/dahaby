@@ -61,7 +61,6 @@ void main() {
       );
       expect(s.quote('KWD')!.value, 172);
       expect(s.quote('gold24'), isNull);
-      // An asset with no number at all is dropped.
       expect(s.quote('EUR'), isNull);
       expect(s.localAsOf, DateTime.utc(2026, 11, 21, 10));
     });
@@ -128,7 +127,6 @@ void main() {
       expect: () => [
         PricesState(snapshot: _snap(gold21: 5000)),
         PricesState(snapshot: _snap(), connection: Connection.live),
-        // The stream ended, so the cubit reports offline and keeps the data.
         PricesState(snapshot: _snap(), connection: Connection.offline),
       ],
     );
@@ -178,7 +176,7 @@ void main() {
         calls++;
         if (calls == 1) return Stream.error(Exception('dropped'));
         final controller = StreamController<PriceSnapshot>()..add(_snap());
-        return controller.stream; // stays open
+        return controller.stream;
       });
 
       final cubit = PricesCubit(
@@ -247,11 +245,10 @@ void main() {
         PricesState(snapshot: _snap(), connection: Connection.live),
       );
       expect(find.text('مباشر'), findsOneWidget);
-      // 21K sells for 5,442 on the hero card, the ticker and its row.
       expect(find.text('5,442'), findsWidgets);
-      expect(find.text('-0.50%'), findsWidgets); // vs yesterday's 5,469.52
-      expect(find.text('43,567'), findsWidgets); // gold pound
-      expect(find.text('53.60'), findsWidgets); // the dollar
+      expect(find.text('-0.50%'), findsWidgets);
+      expect(find.text('43,567'), findsWidgets);
+      expect(find.text('53.60'), findsWidgets);
       expect(find.text('دينار كويتي'), findsOneWidget);
       expect(find.text('يورو'), findsNothing);
       expect(find.textContaining('آخر أسعار وصلت'), findsNothing);
