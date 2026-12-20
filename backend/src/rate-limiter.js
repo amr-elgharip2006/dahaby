@@ -1,4 +1,3 @@
-/** Sliding-window rate limiter kept in memory, keyed by caller. */
 export class RateLimiter {
   constructor({ limit, windowMs, now = () => Date.now() }) {
     this.limit = limit;
@@ -7,7 +6,6 @@ export class RateLimiter {
     this.hits = new Map();
   }
 
-  /** Records a hit for [key]. Returns false when the caller is over the limit. */
   allow(key) {
     const now = this.now();
     const cutoff = now - this.windowMs;
