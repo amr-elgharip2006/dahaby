@@ -5,7 +5,6 @@ import * as z from 'zod';
 import { ASSETS, ASSET_BY_ID, ASSET_IDS, round2, unitValue } from './assets.js';
 import { valuePortfolio } from './portfolio.js';
 
-/** Thrown when the assistant cannot answer; [status] goes back to the app. */
 export class AgentError extends Error {
   constructor(status, message) {
     super(message);
@@ -15,10 +14,6 @@ export class AgentError extends Error {
 
 export const MAX_MESSAGES = 20;
 
-/**
- * Splits the follow-up suggestions Layla writes after `<<<` off her reply.
- * A reply cut short before `>>>` still loses the marker.
- */
 export function splitSuggestions(raw) {
   const at = raw.lastIndexOf('<<<');
   if (at === -1) return { text: raw.trim(), suggestions: [] };
@@ -27,7 +22,6 @@ export function splitSuggestions(raw) {
   const seen = new Set();
   const suggestions = [];
   for (const line of block.split('\n')) {
-    // "offer | request": the button shows Layla's offer and sends the request.
     const [offer, request] = line.split('|').map(clean);
     const label = offer;
     const prompt = request || offer;
@@ -40,7 +34,6 @@ export function splitSuggestions(raw) {
 }
 export const MAX_MESSAGE_CHARS = 2000;
 
-/** Models that take server-side refusal fallbacks. */
 const FALLBACK_MODELS = new Set(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2']);
 
 export const SYSTEM_PROMPT = `انتِ "ليلى"، مساعدة ذكية جوه تطبيق "دهبي" المصري اللي بيتابع أسعار الذهب والفضة والعملات، وبتساعدي المستخدم يدير محفظته (الذهب والفضة والعملات اللي عنده). اتكلمي عن نفسك بصيغة المؤنث ("أنا شفت"، "جهّزتلك")، وبودّ وبساطة زي صاحبة فاهمة في السوق.
@@ -105,10 +98,6 @@ const ANALYSIS_PROMPT = `حلّلي محفظتي. استخدمي get_breakeven �
 const SUMMARY_PROMPT =
   'اكتبيلي ملخص قصير لحركة الذهب والدولار في آخر أسبوع، وأهم خبر أثّر عليهم لو فيه، وحالة محفظتي النهارده.';
 
-/**
- * A note on who Layla is talking to. The name is the user's own text, so it
- * is quoted as data and cut short.
- */
 export function userNote(who, lang = 'ar') {
   if (!who) return '';
   const name = String(who.name ?? '').replace(/["`\n\r]/g, ' ').trim().slice(0, 40);
@@ -131,7 +120,6 @@ const assetId = z.enum(ASSET_IDS).describe(
 
 const json = (v) => JSON.stringify(v);
 
-/** Checks the conversation the app sent. */
 export function parseMessages(raw) {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_MESSAGES) {
     throw new AgentError(400, `messages must have 1 to ${MAX_MESSAGES} items`);
@@ -153,11 +141,6 @@ export function parseMessages(raw) {
   return messages;
 }
 
-/**
- * The assistant. Each request runs a short agent loop on Claude with tools
- * over live prices, history and the user's portfolio. Portfolio changes come
- * back as proposals the app shows for the user to confirm.
- */
 export class DahabyAgent {
   constructor({
     prices,
@@ -184,14 +167,12 @@ export class DahabyAgent {
     return this.run({ messages: [{ role: 'user', content: SUMMARY_PROMPT }], portfolio, lang, who });
   }
 
-  /** Break-even points, past ranges and what-if scenarios for the portfolio. */
   analysis({ portfolio, lang, who }) {
     return this.run({ messages: [{ role: 'user', content: ANALYSIS_PROMPT }], portfolio, lang, who });
   }
 
   async run({ messages, portfolio, lang = 'ar', who = null }) {
     const actions = [];
-    // Which tools the agent used, in order, so the app can show its steps.
     const steps = [];
     const tools = this.buildTools({ portfolio, actions }).map((tool) => ({
       ...tool,
@@ -200,7 +181,6 @@ export class DahabyAgent {
         return tool.run(...args);
       },
     }));
-    // Anthropic runs this one; it has no `run`, so the tool runner leaves it to the API.
     tools.push({ type: 'web_search_20260318', name: 'web_search', max_uses: 5 });
     const useFallbacks = FALLBACK_MODELS.has(this.model);
 
@@ -211,7 +191,6 @@ export class DahabyAgent {
         max_tokens: 16000,
         max_iterations: this.maxIterations,
         thread: false,
-        // The fixed prompt is cached; the short note about the user follows it.
         system: [
           { type: 'text', text: lang === 'en' ? SYSTEM_PROMPT + ENGLISH_NOTE : SYSTEM_PROMPT },
           ...(who ? [{ type: 'text', text: userNote(who, lang).trim() }] : []),
@@ -258,7 +237,6 @@ export class DahabyAgent {
       return new AgentError(503, 'the assistant is busy, try again shortly');
     }
     if (e instanceof Anthropic.APIError && e.status) {
-      // The upstream body can mention the account; never forward it.
       this.log(`Claude API error ${e.status}: ${e.message}`);
       return new AgentError(502, `assistant error (${e.status})`);
     }
@@ -269,7 +247,6 @@ export class DahabyAgent {
     return new AgentError(500, 'the assistant failed');
   }
 
-  /** Tools close over this request's portfolio and collect proposals. */
   buildTools({ portfolio, actions }) {
     const quote = (id) => this.prices.quote(id);
     const today = () => new Date().toISOString().slice(0, 10);
@@ -524,7 +501,6 @@ export class DahabyAgent {
   }
 }
 
-/** YYYY-MM-DD plus [n] days (n may be negative). */
 function addDays(date, n) {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
