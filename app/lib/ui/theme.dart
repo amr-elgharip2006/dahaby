@@ -2,14 +2,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
-/// Dahaby's brand colours: the same gold in light and dark mode.
 abstract final class Brand {
   static const gold = Color(0xFFC8961E);
 
-  /// Dark brown used for text and marks that sit on gold.
   static const ink = Color(0xFF2B1F00);
 
-  /// The gold of the logo and the headline cards. Text on it is [ink].
   static const goldGradient = LinearGradient(
     begin: Alignment.topRight,
     end: Alignment.bottomLeft,
@@ -17,7 +14,6 @@ abstract final class Brand {
   );
 }
 
-/// Market colours that are not part of Material's scheme.
 class MarketColors extends ThemeExtension<MarketColors> {
   const MarketColors({
     required this.gain,
@@ -28,20 +24,15 @@ class MarketColors extends ThemeExtension<MarketColors> {
     required this.line,
   });
 
-  /// Up moves and profit.
   final Color gain;
 
-  /// Down moves and loss.
   final Color loss;
 
-  /// No move.
   final Color flat;
   final Color silver;
 
-  /// Background of the ticker and the table headers.
   final Color panel;
 
-  /// Hairlines between rows.
   final Color line;
 
   static const light = MarketColors(
@@ -64,7 +55,6 @@ class MarketColors extends ThemeExtension<MarketColors> {
   static MarketColors of(BuildContext context) =>
       Theme.of(context).extension<MarketColors>() ?? light;
 
-  /// Green for up, red for down, grey for no move or unknown.
   Color forChange(double? change) => change == null || change.abs() < 1e-9
       ? flat
       : change > 0
@@ -102,11 +92,8 @@ class MarketColors extends ThemeExtension<MarketColors> {
   }
 }
 
-/// Digits that line up in columns, like a market board.
 const tabular = [FontFeature.tabularFigures()];
 
-/// The app theme: a clean trading-board look. Cool grey and white in light
-/// mode, deep navy in dark mode, gold for the brand and green/red for moves.
 ThemeData dahabyTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   final scheme =
@@ -122,7 +109,6 @@ ThemeData dahabyTheme(Brightness brightness) {
         onPrimaryContainer: dark
             ? const Color(0xFFF6DC8C)
             : const Color(0xFF4A3500),
-        // Neutral greys with a hint of warmth, not navy.
         surface: dark ? const Color(0xFF0A0B0E) : const Color(0xFFF5F5F7),
         surfaceContainerLowest: dark ? const Color(0xFF15171C) : Colors.white,
         surfaceContainerLow: dark ? const Color(0xFF15171C) : Colors.white,
@@ -158,8 +144,6 @@ ThemeData dahabyTheme(Brightness brightness) {
       );
 
   return base.copyWith(
-    // Feels like a phone app, not a web page: iOS-style page slides,
-    // a soft press highlight instead of ink ripples.
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
         TargetPlatform.android: CupertinoPageTransitionsBuilder(),
@@ -283,8 +267,6 @@ ThemeData dahabyTheme(Brightness brightness) {
   );
 }
 
-/// Scrolling like a phone: bounce at the ends, no scrollbars, and drag with
-/// a mouse or trackpad too (for the web build).
 class AppScrollBehavior extends MaterialScrollBehavior {
   const AppScrollBehavior();
 
