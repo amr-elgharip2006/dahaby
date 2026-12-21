@@ -14,6 +14,7 @@ import 'data/api.dart';
 import 'data/device_name.dart';
 import 'data/assistant_repository.dart';
 import 'data/auth_repository.dart';
+import 'data/chat_store.dart';
 import 'data/lang.dart';
 import 'data/local_db.dart';
 import 'data/portfolio.dart';
@@ -67,6 +68,7 @@ Future<void> main() async {
       repository: PriceRepository(cache: snapshot, archive: archive),
       portfolioStore: SyncedPortfolioStore(holdings, api),
       settingsStore: PrefsSettingsStore(prefs),
+      chats: PrefsChatStore(prefs),
       assistant: AssistantRepository(
         dio: apiDio(tokens, receiveTimeout: const Duration(seconds: 150)),
       ),
@@ -83,6 +85,7 @@ class DahabyApp extends StatelessWidget {
     required this.portfolioStore,
     required this.settingsStore,
     required this.assistant,
+    required this.chats,
     required this.auth,
     required this.push,
   });
@@ -91,6 +94,7 @@ class DahabyApp extends StatelessWidget {
   final PortfolioStore portfolioStore;
   final SettingsStore settingsStore;
   final AssistantRepository assistant;
+  final ChatStore chats;
   final AuthRepository auth;
   final PushRepository push;
 
@@ -109,8 +113,11 @@ class DahabyApp extends StatelessWidget {
           BlocProvider(create: (_) => HistoryCubit(repository)..load()),
           BlocProvider(create: (_) => PortfolioCubit(portfolioStore)),
           BlocProvider(
-            create: (context) =>
-                AssistantCubit(assistant, context.read<PortfolioCubit>()),
+            create: (context) => AssistantCubit(
+              assistant,
+              context.read<PortfolioCubit>(),
+              chats: chats,
+            ),
           ),
           BlocProvider(create: (_) => SettingsCubit(settingsStore)),
           BlocProvider(create: (_) => LocaleCubit(settingsStore)),
@@ -185,7 +192,7 @@ class AccountWatcher extends StatelessWidget {
       listenWhen: (a, b) => a.user?.id != b.user?.id,
       listener: (context, state) {
         context.read<PortfolioCubit>().useAccount(state.user?.id);
-        if (state.user == null) context.read<AssistantCubit>().clear();
+        context.read<AssistantCubit>().useAccount(state.user?.id);
         if (state.user != null) {
           context.read<PushRepository>().enable(context.isEn ? 'en' : 'ar');
         }

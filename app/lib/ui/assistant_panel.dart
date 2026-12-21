@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/assistant_repository.dart';
+import '../data/chat_store.dart';
 import '../data/portfolio.dart';
 import '../logic/assistant_cubit.dart';
 import '../logic/auth_cubit.dart';
@@ -724,9 +726,23 @@ class _Header extends StatelessWidget {
             ),
           ),
           IconButton(
+            key: const Key('chat-history'),
+            tooltip: context.t('المحادثات القديمة', 'Past chats'),
+            icon: const Icon(LucideIcons.history, size: 20),
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              showDragHandle: true,
+              isScrollControlled: true,
+              builder: (_) => BlocProvider.value(
+                value: context.read<AssistantCubit>(),
+                child: const _HistorySheet(),
+              ),
+            ),
+          ),
+          IconButton(
             tooltip: context.t('محادثة جديدة', 'New chat'),
-            icon: const Icon(LucideIcons.refreshCw, size: 20),
-            onPressed: context.read<AssistantCubit>().clear,
+            icon: const Icon(LucideIcons.squarePen, size: 20),
+            onPressed: context.read<AssistantCubit>().newChat,
           ),
           IconButton(
             tooltip: context.t('اقفل', 'Close'),
@@ -1260,6 +1276,125 @@ class _StepChip extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _HistorySheet extends StatefulWidget {
+  const _HistorySheet({super.key});
+
+  @override
+  State<_HistorySheet> createState() => _HistorySheetState();
+}
+
+class _HistorySheetState extends State<_HistorySheet> {
+  Future<void> _delete(Conversation c) async {
+    await context.read<AssistantCubit>().deleteConversation(c.id);
+    if (mounted) setState(() {});
+  }
+
+  void _open(Conversation c) {
+    context.read<AssistantCubit>().open(c);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chats = context.read<AssistantCubit>().history;
+    final current = context.select(
+      (AssistantCubit c) => c.state.conversationId,
+    );
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                context.t('المحادثات القديمة', 'Past chats'),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+            if (chats.isEmpty)
+              const _NoChats()
+            else
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: chats.length,
+                  itemBuilder: (context, i) => _ChatTile(
+                    chat: chats[i],
+                    current: chats[i].id == current,
+                    onOpen: () => _open(chats[i]),
+                    onDelete: () => _delete(chats[i]),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NoChats extends StatelessWidget {
+  const _NoChats({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      child: Text(
+        context.t(
+          'لسه مفيش محادثات. أي محادثة مع ليلى هتتحفظ هنا.',
+          'No chats yet. Every chat with Layla is saved here.',
+        ),
+        textAlign: TextAlign.center,
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
+    );
+  }
+}
+
+class _ChatTile extends StatelessWidget {
+  const _ChatTile({
+    super.key,
+    required this.chat,
+    required this.current,
+    required this.onOpen,
+    required this.onDelete,
+  });
+
+  final Conversation chat;
+  final bool current;
+  final VoidCallback onOpen;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final when = DateFormat('d MMM · HH:mm', 'en_US').format(chat.updatedAt);
+    return ListTile(
+      selected: current,
+      leading: const Icon(LucideIcons.messagesSquare, size: 20),
+      title: Text(chat.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        '$when · ${chat.messages.length} ${context.t('رسالة', 'messages')}',
+        style: TextStyle(color: scheme.onSurfaceVariant),
+      ),
+      trailing: IconButton(
+        tooltip: context.t('امسح', 'Delete'),
+        icon: const Icon(LucideIcons.trash2, size: 18),
+        onPressed: onDelete,
+      ),
+      onTap: onOpen,
     );
   }
 }

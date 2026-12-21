@@ -1,4 +1,5 @@
 import 'package:dahaby/data/assistant_repository.dart';
+import 'package:dahaby/data/chat_store.dart';
 import 'package:dahaby/data/portfolio.dart';
 import 'package:dahaby/logic/assistant_cubit.dart';
 import 'package:dahaby/logic/portfolio_cubit.dart';
@@ -105,5 +106,40 @@ void main() {
     expect(messages.length, 19);
     expect((messages.first as Map)['role'], 'user');
     expect((messages.last as Map)['content'], 'q20');
+  });
+
+  test('saves each chat and opens an old one to continue it', () async {
+    var n = 0;
+    final adapter = _FakeAdapter((_) => _json('{"text":"reply ${++n}"}'));
+    final dio = Dio(BaseOptions(baseUrl: 'http://test'))
+      ..httpClientAdapter = adapter;
+    final chats = MemoryChatStore();
+    final cubit = AssistantCubit(
+      AssistantRepository(dio: dio),
+      PortfolioCubit(_MemoryStore()),
+      chats: chats,
+    )..useAccount('u1');
+
+    await cubit.send('first question');
+    cubit.newChat();
+    await cubit.send('second question');
+
+    final history = cubit.history;
+    expect(history.length, 2);
+    expect(history.first.title, 'second question');
+    expect(history.last.messages.length, 2);
+
+    cubit.open(history.last);
+    expect(cubit.state.entries.first.text, 'first question');
+    await cubit.send('follow up');
+    expect(cubit.history.length, 2);
+    expect(cubit.history.first.messages.length, 4);
+
+    await cubit.deleteConversation(cubit.history.first.id);
+    expect(cubit.history.length, 1);
+    expect(cubit.state.entries, isEmpty);
+
+    cubit.useAccount('u2');
+    expect(cubit.history, isEmpty);
   });
 }
