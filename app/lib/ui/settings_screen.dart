@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import '../config.dart';
 import '../router.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -837,7 +838,7 @@ class _AboutGroup extends StatelessWidget {
               icon: LucideIcons.info,
               color: const Color(0xFF64748B),
               label: context.t('الإصدار', 'Version'),
-              trailing: const _RowNote('1.0.0'),
+              trailing: _RowNote(appVersion),
             ),
           ],
         ),

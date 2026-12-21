@@ -52,6 +52,7 @@ dependencies:
   path: ^1.9.1
   wasla: ^0.1.2
   device_info_plus: ^13.3.0
+  package_info_plus: ^10.2.2
 dev_dependencies:
   flutter_test:
     sdk: flutter

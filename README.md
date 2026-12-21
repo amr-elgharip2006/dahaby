@@ -8,7 +8,6 @@
 
 - **APK:** [Releases](https://github.com/amr-elgharip2006/dahaby/releases/latest)
 - **API:** https://api.todix.cloud (the docs are at the same address)
-- **Full project walkthrough:** [docs/HANDOVER.md](docs/HANDOVER.md)
 
 ## Screenshots
 
@@ -129,7 +128,7 @@ flutter build apk --release --split-per-abi --dart-define=BACKEND_URL=https://ap
 
 Tests: `flutter test` in `app/`, and `npm test` in `backend/`.
 
-The server: [backend/README.md](backend/README.md). Deploying to the VPS: [docs/HANDOVER.md](docs/HANDOVER.md).
+The server: [backend/README.md](backend/README.md). Deploying to the VPS: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Architecture
 

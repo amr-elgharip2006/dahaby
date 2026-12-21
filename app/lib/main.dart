@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 
+import 'config.dart';
 import 'data/api.dart';
 import 'data/device_name.dart';
 import 'data/assistant_repository.dart';
@@ -36,6 +38,7 @@ Future<void> main() async {
   final results = await Future.wait([
     SharedPreferences.getInstance(),
     loadDeviceName(),
+    PackageInfo.fromPlatform().then((info) => appVersion = info.version),
   ]);
   final prefs = results.first as SharedPreferences;
   final tokens = PrefsTokenStore(prefs);
