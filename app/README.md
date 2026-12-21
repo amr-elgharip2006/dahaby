@@ -1,10 +1,10 @@
 # Dahaby App
 
-تطبيق Flutter. بيكلم الـ backend بس.
+A Flutter app. It talks only to the backend.
 
-## التشغيل
+## Running
 
-شغّل الـ backend الأول (شوف `../backend/README.md`)، وبعدين:
+Start the backend first (see `../backend/README.md`), then:
 
 ```bash
 cd app
@@ -12,26 +12,26 @@ flutter pub get
 flutter run --dart-define=BACKEND_URL=http://10.0.2.2:8080
 ```
 
-- على Android emulator استخدم `http://10.0.2.2:8080`.
-- على موبايل حقيقي استخدم IP الجهاز اللي عليه السيرفر، مثلاً `http://192.168.1.10:8080`.
-- من غير `BACKEND_URL` التطبيق بيستخدم `http://localhost:8080`.
-- لو السيرفر عليه `APP_KEY`، ضيف `--dart-define=APP_KEY=...`.
+- On the Android emulator, use `http://10.0.2.2:8080`.
+- On a real phone, use the IP of the machine running the server, for example `http://192.168.1.10:8080`.
+- Without `BACKEND_URL`, the app uses `http://localhost:8080`.
+- If the server has `APP_KEY`, add `--dart-define=APP_KEY=...`.
 
-## الاختبارات
+## Tests
 
 ```bash
 flutter analyze
 flutter test
 ```
 
-## هيكل الكود
+## Code structure
 
 ```
 lib/
-  config.dart   عنوان السيرفر
-  data/         الأصول، الأسعار، المحفظة، والمساعد
-  logic/        الـ Cubits: الأسعار، المحفظة، المحادثة
-  ui/           الشاشات: السوق، الرسم، محفظتي، الحاسبة، والمساعد الطاير فوق كل الصفحات
+  config.dart   the server address
+  data/         assets, prices, the portfolio, and the assistant
+  logic/        the Cubits: prices, portfolio, chat
+  ui/           the screens: Market, Chart, Portfolio, Calculator, and the assistant floating over every page
 ```
 
-المحفظة متخزنة على الموبايل في Hive، ومش بتتبعت غير مع أسئلة المساعد.
+The portfolio is stored on the phone in Hive. It is sent only with assistant questions.

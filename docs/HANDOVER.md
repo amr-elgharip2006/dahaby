@@ -1,296 +1,296 @@
-# دهبي: شرح المشروع كله للتسليم
+# Dahaby: The Whole Project Explained for Handover
 
-الملف ده بيشرح المشروع من أوله لآخره: إيه اللي اتعمل، كل جزء بيشتغل إزاي، والصفحات بتتنقل بينها إزاي. وكمان بيربط كل حاجة باللي اتشرح في سكاشن المادة (ريبو [flutter-course-section-9](https://github.com/Atef-Mousa/flutter-course-section-9) وما قبله)، عشان لو اتسألت تعرف تقول "دي زي اللي أخدناه في السكشن الفلاني".
-
----
-
-## 1. الفكرة في سطرين
-
-تطبيق Flutter بيعرض أسعار الذهب والفضة والعملات في مصر لحظة بلحظة. المستخدم يعمل حساب، ويسجّل اللي عنده في **محفظة**، ويشوف قيمتها ومكسبه أو خسارته. ومعاه مساعدة ذكية اسمها **ليلى** بتشرح له الأرقام. وفيه تنبيهات أسعار بتوصل كإشعارات على الموبايل.
+This file explains the project from start to finish: what was built, how each part works, and how you move between the pages. It also links each part to what the course sections taught (the [flutter-course-section-9](https://github.com/Atef-Mousa/flutter-course-section-9) repo and the ones before it). So if you are asked, you can say "this is like what we did in section X".
 
 ---
 
-## 2. الصورة الكبيرة
+## 1. The idea in two lines
+
+A Flutter app that shows live prices of gold, silver and currencies in Egypt. The user creates an account, records what they own in a **portfolio**, and sees its value and their profit or loss. It has a smart assistant called **Layla** who explains the numbers. It also has price alerts that arrive as notifications on the phone.
+
+---
+
+## 2. The big picture
 
 ```
-                         ┌──────────────── السيرفر (VPS) ────────────────┐
+                         ┌──────────────── Server (VPS) ─────────────────┐
 ┌──────────────┐  REST  │  Caddy (HTTPS)                                 │      ┌─────────────────┐
-│ تطبيق Flutter│ ─────► │    ├─ api.todix.cloud  ─► Backend (Node.js)    │ ───► │ gold-api.com    │
-│  (أندرويد/ويب)│ ◄───── │    │                      ├─ الأسعار          │ ───► │ Daleelak (مصر)  │
-└──────────────┘   WS   │    │                      ├─ الحسابات (SQLite)│ ───► │ open.er-api     │
-        ▲               │    │                      ├─ ليلى            │ ───► │ Claude API      │
-        │ إشعار         │    │                      └─ الإشعارات       │ ───► │ Firebase (FCM)  │
-        └───────────────│────┼───────────────────────── وصلة ◄────────┘      └─────────────────┘
-                        │    └─ app.todix.cloud  ─► لوحة الأدمن          │
+│ Flutter app  │ ─────► │    ├─ api.todix.cloud  ─► Backend (Node.js)    │ ───► │ gold-api.com    │
+│(Android/Web) │ ◄───── │    │                      ├─ Prices            │ ───► │ Daleelak (Egypt)│
+└──────────────┘   WS   │    │                      ├─ Accounts (SQLite) │ ───► │ open.er-api     │
+        ▲               │    │                      ├─ Layla             │ ───► │ Claude API      │
+        │ Notification  │    │                      └─ Notifications     │ ───► │ Firebase (FCM)  │
+        └───────────────│────┼───────────────────────── Wasla ◄─────────┘      └─────────────────┘
+                        │    └─ app.todix.cloud  ─► Admin panel          │
                         └────────────────────────────────────────────────┘
 ```
 
-أهم قرار في المشروع: **التطبيق عمره ما بيكلم أي API خارجي مباشرة**. كل حاجة بتعدي على السيرفر بتاعنا، لأن:
+The most important decision in the project: **the app never talks to any external API directly**. Everything goes through our own server, because:
 
-- **المفاتيح ما تطلعش بره السيرفر.** مفتاح Claude مدفوع، ولو اتحط في التطبيق أي حد يفك الـ APK ياخده. (نفس الفكرة اللي في سكشن 9 لما قال "Never write an API key inside your Dart code"، بس إحنا خطوة أبعد: المفتاح مش موجود في التطبيق خالص، حتى وقت البناء.)
-- **طلب واحد للمصدر مهما كان عدد المستخدمين**، فمش بنعدي حدود الـ APIs المجانية.
-- **لو مصدر وقع أو اتغير**، بنعدل السيرفر بس من غير ما نطلع نسخة جديدة من التطبيق.
+- **The keys never leave the server.** The Claude key is paid. If it were put in the app, anyone who unpacks the APK could take it. (This is the same idea as section 9, where it said "Never write an API key inside your Dart code". We go one step further: the key is not in the app at all, not even at build time.)
+- **One request to each source, no matter how many users there are.** So we do not go over the limits of the free APIs.
+- **If a source goes down or changes**, we only change the server. We do not need to release a new version of the app.
 
 ---
 
-## 3. الفولدرات
+## 3. The folders
 
 ```
 dahaby/
-├── app/                 تطبيق Flutter
+├── app/                 The Flutter app
 │   ├── lib/
-│   │   ├── main.dart    نقطة البداية: بيجهّز كل حاجة ويشغّل التطبيق
-│   │   ├── config.dart  عنوان السيرفر
-│   │   ├── data/        كل اللي بيكلم السيرفر أو التخزين (Dio, WebSocket, SQLite, shared_preferences)
-│   │   ├── logic/       الـ Cubits: الـ state بتاع كل جزء
-│   │   └── ui/          الشاشات والـ widgets
-│   └── test/            اختبارات التطبيق
-├── backend/             السيرفر (Node.js + Express)
-│   ├── src/             الكود
-│   ├── admin/           لوحة الأدمن (صفحة HTML واحدة)
-│   ├── docs/            صفحة توثيق الـ API
-│   └── test/            اختبارات السيرفر
-├── deploy/              Docker Compose و Caddy للرفع على السيرفر
-└── docs/                الخطة، الرفع، اللوجو، والملف ده
+│   │   ├── main.dart    Starting point: sets everything up and runs the app
+│   │   ├── config.dart  The server address
+│   │   ├── data/        Everything that talks to the server or to storage (Dio, WebSocket, SQLite, shared_preferences)
+│   │   ├── logic/       The Cubits: the state of each part
+│   │   └── ui/          The screens and widgets
+│   └── test/            App tests
+├── backend/             The server (Node.js + Express)
+│   ├── src/             The code
+│   ├── admin/           The admin panel (a single HTML page)
+│   ├── docs/            The API documentation page
+│   └── test/            Server tests
+├── deploy/              Docker Compose and Caddy for deploying to the server
+└── docs/                The plan, deployment, the logo, and this file
 ```
 
-نفس تقسيم ريبو سكشن 9 بالظبط، بأسامي مختلفة شوية:
+It is exactly the same structure as the section 9 repo, with slightly different names:
 
-| سكشن 9 | دهبي | الدور |
+| Section 9 | Dahaby | Role |
 |---|---|---|
-| `data/openrouter_repo.dart` | `data/*_repository.dart` | كل كلام مع الـ API (Dio) |
-| `models/` | `data/price_snapshot.dart`, `portfolio.dart`, ... | الداتا: `fromJson` و `toJson` |
-| `providers/providers.dart` | `logic/*_cubit.dart` | الـ state |
-| `pages/` | `ui/` | الشاشات |
-| `router.dart` | `router.dart` (go_router) + `ui/home_shell.dart` | التنقل |
+| `data/openrouter_repo.dart` | `data/*_repository.dart` | All talking to the API (Dio) |
+| `models/` | `data/price_snapshot.dart`, `portfolio.dart`, ... | The data: `fromJson` and `toJson` |
+| `providers/providers.dart` | `logic/*_cubit.dart` | The state |
+| `pages/` | `ui/` | The screens |
+| `router.dart` | `router.dart` (go_router) + `ui/home_shell.dart` | Navigation |
 
-والقاعدة نفسها: **الشاشات عمرها ما بتلمس Dio**. الشاشة بتكلم الـ Cubit، والـ Cubit بيكلم الـ Repository، والـ Repository بيكلم السيرفر.
+The rule is the same: **screens never touch Dio**. The screen talks to the Cubit. The Cubit talks to the Repository. The Repository talks to the server.
 
 ```
-UI (ui/)  ──context.watch/read──▶  Cubit (logic/)  ──calls──▶  Repository (data/)  ──Dio──▶  السيرفر
+UI (ui/)  ──context.watch/read──▶  Cubit (logic/)  ──calls──▶  Repository (data/)  ──Dio──▶  Server
     ▲                                  │
     └──────────── rebuild ─────────────┘
 ```
 
 ---
 
-## 4. التطبيق
+## 4. The app
 
-### 4.1 إدارة الـ State: Bloc/Cubit (مش Riverpod)
+### 4.1 State management: Bloc/Cubit (not Riverpod)
 
-المادة شرحت **Riverpod** في سكشن 8 و9. إحنا استخدمنا **flutter_bloc** (نوع اسمه Cubit). الفكرة واحدة: الـ state متخزن بره الشاشة، والشاشة بتتبني من جديد لما يتغير. ده جدول يترجم بين الاتنين، عشان لو اتسألت:
+The course taught **Riverpod** in sections 8 and 9. We used **flutter_bloc** (a type called Cubit). The idea is the same: the state is stored outside the screen, and the screen rebuilds when it changes. This table translates between the two, in case you are asked:
 
-| Riverpod (المادة) | Cubit (دهبي) | مثال عندنا |
+| Riverpod (the course) | Cubit (Dahaby) | Our example |
 |---|---|---|
-| `ProviderScope` في `main.dart` | `MultiBlocProvider` في `main.dart` | `main.dart` |
-| `Provider` (حاجة ثابتة زي Dio) | `RepositoryProvider` | `PriceRepository`, `AssistantRepository`, `PushRepository` |
-| `Notifier` (state بسيط بيتغير) | `Cubit<State>` | `SettingsCubit` (الثيم)، `LocaleCubit` (اللغة) |
-| `AsyncNotifier` (state async بيتغير) | `Cubit` فيه `loading` و `error` في الـ state | `AssistantCubit` (الشات مع ليلى)، `AuthCubit` |
-| `state = AsyncData(...)` | `emit(state.copyWith(...))` | في كل الـ Cubits |
-| `ref.watch(provider)` في `build` | `context.watch<XCubit>()` أو `BlocBuilder` | الشاشات |
-| `ref.read(provider.notifier).method()` في `onPressed` | `context.read<XCubit>().method()` | الأزرار |
-| `ref.watch` جوه `build()` بتاع provider تاني | Cubit بيسمع stream بتاع Cubit تاني | `PortfolioCubit` بيحمّل محفظة الحساب اللي دخل |
+| `ProviderScope` in `main.dart` | `MultiBlocProvider` in `main.dart` | `main.dart` |
+| `Provider` (something fixed, like Dio) | `RepositoryProvider` | `PriceRepository`, `AssistantRepository`, `PushRepository` |
+| `Notifier` (simple state that changes) | `Cubit<State>` | `SettingsCubit` (theme), `LocaleCubit` (language) |
+| `AsyncNotifier` (async state that changes) | `Cubit` with `loading` and `error` in the state | `AssistantCubit` (the chat with Layla), `AuthCubit` |
+| `state = AsyncData(...)` | `emit(state.copyWith(...))` | In all the Cubits |
+| `ref.watch(provider)` in `build` | `context.watch<XCubit>()` or `BlocBuilder` | The screens |
+| `ref.read(provider.notifier).method()` in `onPressed` | `context.read<XCubit>().method()` | The buttons |
+| `ref.watch` inside another provider's `build()` | A Cubit listens to another Cubit's stream | `PortfolioCubit` loads the portfolio of the logged-in account |
 
-ليه Cubit؟ لأنه بيفصل الـ state في class لوحده (`PricesState`, `ChatEntry`, ...) وسهل نختبره من غير شاشة. الاختبارات في `app/test/` بتختبر الـ Cubits مباشرة.
+Why Cubit? Because it keeps the state in its own class (`PricesState`, `ChatEntry`, ...), and it is easy to test without a screen. The tests in `app/test/` test the Cubits directly.
 
-**الـ Cubits اللي عندنا** (`app/lib/logic/`):
+**Our Cubits** (`app/lib/logic/`):
 
-| الـ Cubit | بيمسك إيه |
+| The Cubit | What it holds |
 |---|---|
-| `PricesCubit` | آخر أسعار. بيفتح WebSocket مع السيرفر، ولو الاتصال وقع بيعيد المحاولة لوحده (من 2 لـ 30 ثانية). وبيعرض آخر أسعار محفوظة لو مفيش نت. |
-| `SparkCubit` | الخطوط الصغيرة جنب كل صف في السوق (آخر 30 يوم). |
-| `HistoryCubit` | الرسم البياني: أصل واحد وفترة واحدة (أسبوع، شهر، سنة، كله). |
-| `PortfolioCubit` | المحفظة. أي تعديل بيتحفظ على الموبايل فوراً وبيتبعت للسيرفر. |
-| `AuthCubit` | مين داخل. أول ما التطبيق يفتح بيشوف فيه توكن محفوظ ولا لأ. |
-| `AssistantCubit` | الشات مع ليلى: الرسايل، حالة التحميل، الخطأ، والاقتراحات. |
-| `SettingsCubit` و `LocaleCubit` | الثيم (فاتح/داكن) واللغة (عربي/إنجليزي). |
+| `PricesCubit` | The latest prices. It opens a WebSocket with the server. If the connection drops, it retries by itself (from 2 to 30 seconds). It shows the last saved prices if there is no internet. |
+| `SparkCubit` | The small lines next to each row in the Market (last 30 days). |
+| `HistoryCubit` | The chart: one asset and one period (week, month, year, all). |
+| `PortfolioCubit` | The portfolio. Any change is saved on the phone right away and sent to the server. |
+| `AuthCubit` | Who is logged in. When the app opens, it checks if there is a saved token. |
+| `AssistantCubit` | The chat with Layla: the messages, the loading state, the error, and the suggestions. |
+| `SettingsCubit` and `LocaleCubit` | The theme (light/dark) and the language (Arabic/English). |
 
-### 4.2 الصفحات والتنقل
+### 4.2 Pages and navigation
 
-**أول ما التطبيق يفتح** (`main.dart`):
+**When the app opens** (`main.dart`):
 
-1. بيفتح `SharedPreferences` (التوكن والثيم واللغة) ويقرا اسم الجهاز.
-2. بيفتح SQLite (نسخة من الداتا على الموبايل).
-3. بيعمل الـ Repositories والـ Cubits ويشغّل `DahabyApp`.
-4. بيعمل الراوتر (`buildRouter` في `router.dart`). التطبيق بيبدأ على `/splash`. والـ guard يقرر: لو فيه حساب داخل → `/` (`HomeShell`). لو لأ → `/login` (`AuthScreen`).
+1. It opens `SharedPreferences` (token, theme and language) and reads the device name.
+2. It opens SQLite (a copy of the data on the phone).
+3. It creates the Repositories and the Cubits and runs `DahabyApp`.
+4. It creates the router (`buildRouter` in `router.dart`). The app starts at `/splash`. The guard decides: if an account is logged in → `/` (`HomeShell`). If not → `/login` (`AuthScreen`).
 
-**`HomeShell`** هو الشاشة الأساسية: 5 تابات تحت في شريط زجاجي (شكل Liquid Glass بتاع أبل):
+**`HomeShell`** is the main screen: 5 tabs at the bottom in a glass bar (Apple's Liquid Glass look):
 
-| التاب | الشاشة | فيها إيه |
+| Tab | Screen | What it has |
 |---|---|---|
-| السوق | `market_screen.dart` | كارتين كبار للدهب 21 والدولار، سعر الأوقية عالمياً، وجدول كل الأصول بفلتر (ذهب/فضة/عملات) وخط صغير لكل أصل. فوق: شريط أسعار بيتحرك. |
-| الرسم | `asset_screen.dart` (`ChartScreen`) | رسم بياني (fl_chart) لأي أصل وأي فترة، وتاريخ الجنيه من 2016. |
-| التحويل | `converter_screen.dart` | تحويل من أي عملة أو معدن لأي واحد تاني. |
-| محفظتي | `portfolio_screen.dart` | اللي عندك، قيمته النهارده، مكسبك أو خسارتك، وزرار "حلل محفظتي" بليلى. |
-| الحاسبة | `calculator_screen.dart` | "معايا كمية" (تطلع قيمتها) أو "معايا فلوس" (تطلع تجيب كام جرام)، مع المصنعية للجرام، ولو بعت هتاخد كام. |
+| Market | `market_screen.dart` | Two big cards for 21K gold and the dollar, the global ounce price, and a table of all assets with a filter (gold/silver/currencies) and a small line for each asset. At the top: a moving price ticker. |
+| Chart | `asset_screen.dart` (`ChartScreen`) | A chart (fl_chart) for any asset and any period, and the pound's history since 2016. |
+| Converter | `converter_screen.dart` | Converts from any currency or metal to any other one. |
+| Portfolio | `portfolio_screen.dart` | What you own, its value today, your profit or loss, and an "Analyze my portfolio" button with Layla. |
+| Calculator | `calculator_screen.dart` | "I have an amount" (gives its value) or "I have money" (gives how many grams you can buy), with the making charge per gram, and how much you get if you sell. |
 
-التابات معمولة بـ `IndexedStack`: الخمس شاشات عايشين مع بعض، والتاب اللي ظاهر بس هو اللي بيتغير. يعني لو كتبت حاجة في التحويل ورحت السوق ورجعت، هتلاقيها زي ما هي.
+The tabs are built with `IndexedStack`: the five screens stay alive together, and only the visible tab changes. So if you type something in the Converter, go to the Market and come back, you will find it as it was.
 
-**التنقل بـ go_router** (`lib/router.dart`). كل صفحة ليها عنوان:
+**Navigation with go_router** (`lib/router.dart`). Each page has an address:
 
-| العنوان | الصفحة |
+| Address | Page |
 |---|---|
-| `/splash` | بنستنى نتأكد من التوكن المحفوظ |
-| `/login` | الدخول وحساب جديد |
-| `/` | `HomeShell` (الخمس تابات) |
-| `/asset/:id` | صفحة أصل واحد، مثلاً `/asset/gold21` |
-| `/settings` | الإعدادات |
+| `/splash` | We wait while we check the saved token |
+| `/login` | Login and new account |
+| `/` | `HomeShell` (the five tabs) |
+| `/asset/:id` | A single asset page, for example `/asset/gold21` |
+| `/settings` | Settings |
 
-- **تمرير الداتا:** دوسة على أصل في السوق → `context.push('/asset/gold21')`. الـ route بيقرا الـ id بـ `state.pathParameters['id']`، ويعمل `HistoryCubit` للأصل ده ويفتح `AssetScreen(assetId: id)`.
-- **الـ Route guard:** دالة `guard()` اللي بيستخدمها الـ `redirect`:
-  - لسه بنتأكد من التوكن → `/splash`.
-  - مش داخل → `/login`، أياً كانت الصفحة اللي طالبها.
-  - داخل وواقف على `/login` → `/`.
-  - `refreshListenable` بيسمع لـ `AuthCubit`، فالـ guard بيتشغّل تاني لوحده أول ما حد يدخل أو يخرج.
-  - لو فتحت لينك (`/asset/gold21`) والتطبيق لسه بيتأكد من التوكن، بيتحفظ في `?from=` ويتفتح بعد التأكد.
-- **`push` و`go`:** `context.push` بيحط الصفحة فوق اللي قبلها (فيه رجوع). `context.go` بيروح لعنوان ويبني الـ stack من جديد. في تسجيل الخروج بنعمل `context.go('/')`.
-- حاجات بتطلع من تحت (`showModalBottomSheet`): إضافة للمحفظة، اختيار عملة، التنبيهات، وشات ليلى.
-- دوسة على إشعار → `router.push('/asset/…')` من `PushOpener` في `main.dart`.
-- `appNavigatorKey` هو `navigatorKey` بتاع الراوتر، عشان شات ليلى يفتح فوق أي صفحة.
+- **Passing data:** a tap on an asset in the Market → `context.push('/asset/gold21')`. The route reads the id with `state.pathParameters['id']`, creates a `HistoryCubit` for that asset, and opens `AssetScreen(assetId: id)`.
+- **The route guard:** the `guard()` function, used by `redirect`:
+  - Still checking the token → `/splash`.
+  - Not logged in → `/login`, whatever page was requested.
+  - Logged in and on `/login` → `/`.
+  - `refreshListenable` listens to `AuthCubit`, so the guard runs again by itself as soon as someone logs in or out.
+  - If you open a link (`/asset/gold21`) while the app is still checking the token, it is saved in `?from=` and opened after the check.
+- **`push` and `go`:** `context.push` puts the page on top of the previous one (you can go back). `context.go` goes to an address and rebuilds the stack. On logout we do `context.go('/')`.
+- Things that slide up from the bottom (`showModalBottomSheet`): adding to the portfolio, choosing a currency, alerts, and the Layla chat.
+- A tap on a notification → `router.push('/asset/…')` from `PushOpener` in `main.dart`.
+- `appNavigatorKey` is the router's `navigatorKey`, so the Layla chat can open on top of any page.
 
-**ليلى** زرار عايم بصورتها فوق التابات. بيفتح الشات من أي تاب (`assistant_panel.dart`).
+**Layla** is a floating button with her picture above the tabs. It opens the chat from any tab (`assistant_panel.dart`).
 
-**العربي والإنجليزي:** كل نص مكتوب مرتين: `context.t('السوق', 'Market')` (في `ui/l10n.dart`). والاتجاه (يمين/شمال) بيتقلب لوحده مع اللغة.
+**Arabic and English:** every text is written twice: `context.t('<Arabic text>', 'Market')` (in `ui/l10n.dart`). The direction (right-to-left or left-to-right) flips by itself with the language.
 
-### 4.3 الكلام مع السيرفر: Dio و WebSocket
+### 4.3 Talking to the server: Dio and WebSocket
 
-نفس اللي في سكشن 6 و7 و9:
+The same as in sections 6, 7 and 9:
 
-- **`data/api.dart`**: بيعمل `Dio` واحد بـ `BaseOptions` (العنوان والمهلة). وفيه **Interceptor** بيحط في كل طلب `Authorization: Bearer <token>` واسم الجهاز (`X-Device`). ده زي `headers` في `BaseOptions` بتاع سكشن 9، بس التوكن بيتغير بعد الدخول فبنحطه وقت الطلب.
-- **`price_repository.dart`**: GET للأسعار والتاريخ، و**WebSocket** (`/ws`) عشان السعر يوصل لوحده أول ما يتغير، من غير refresh.
-- **`auth_repository.dart`**: POST للتسجيل والدخول، PATCH للبروفايل، PUT للصورة.
-- **`assistant_repository.dart`**: POST لـ `/ai/agent`. المهلة طويلة (150 ثانية) لأن ليلى بتشغّل أدوات قبل ما ترد. نفس فكرة `receiveTimeout` الطويل في سكشن 9.
-- **الأخطاء:** `DioException` بيتحول لرسالة عربي مفهومة (زي جدول 401/402/429 في سكشن 9). مثلاً 401 = "سجّل دخول تاني"، 429 = "استنى شوية".
+- **`data/api.dart`**: creates one `Dio` with `BaseOptions` (the address and the timeout). It has an **Interceptor** that adds `Authorization: Bearer <token>` and the device name (`X-Device`) to every request. This is like `headers` in `BaseOptions` in section 9. But the token changes after login, so we add it at request time.
+- **`price_repository.dart`**: GET for prices and history, and a **WebSocket** (`/ws`) so the price arrives by itself as soon as it changes, with no refresh.
+- **`auth_repository.dart`**: POST for sign-up and login, PATCH for the profile, PUT for the picture.
+- **`assistant_repository.dart`**: POST to `/ai/agent`. The timeout is long (150 seconds) because Layla runs tools before she replies. Same idea as the long `receiveTimeout` in section 9.
+- **Errors:** a `DioException` is turned into a clear Arabic message (like the 401/402/429 table in section 9). For example, 401 = "Log in again", 429 = "Wait a little".
 
-وكل الطلبات موثّقة في https://api.todix.cloud (فيها أمثلة Dart جاهزة).
+All requests are documented at https://api.todix.cloud (with ready Dart examples).
 
-### 4.4 التخزين على الموبايل
+### 4.4 Storage on the phone
 
-| الحاجة | فين | ليه |
+| What | Where | Why |
 |---|---|---|
-| التوكن، الثيم، اللغة | **shared_preferences** (`PrefsTokenStore` في `data/api.dart`، `PrefsSettingsStore` في `logic/settings_cubit.dart`) | حاجات صغيرة (key/value)، زي سكشن 6. بتفضل موجودة بعد ما تقفل التطبيق وتفتحه. |
-| المحفظة، البروفايل، آخر أسعار، أرشيف الأسعار | **SQLite** (`sqflite`) في `data/local_db.dart`، ملف `dahaby.db` | نسخة من داتا السيرفر. التطبيق بيفتح ويشتغل حتى من غير نت، ولما النت يرجع بيزامن. |
+| Token, theme, language | **shared_preferences** (`PrefsTokenStore` in `data/api.dart`, `PrefsSettingsStore` in `logic/settings_cubit.dart`) | Small things (key/value), like section 6. They stay after you close and reopen the app. |
+| Portfolio, profile, latest prices, price archive | **SQLite** (`sqflite`) in `data/local_db.dart`, file `dahaby.db` | A copy of the server data. The app opens and works even without internet, and syncs when the internet comes back. |
 
-`SyncedPortfolioStore` بيحفظ المحفظة على الموبايل الأول، وبعدين يبعتها للسيرفر. لو مفيش نت بتفضل مستنية لحد ما يرجع.
+`SyncedPortfolioStore` saves the portfolio on the phone first, then sends it to the server. If there is no internet, it waits until it comes back.
 
-### 4.5 ليلى (المساعدة الذكية)
+### 4.5 Layla (the smart assistant)
 
-1. المستخدم بيكتب سؤال → `AssistantCubit` بيبعت **المحادثة كلها** للسيرفر. نفس فكرة سكشن 9: "the AI has no memory".
-2. السيرفر بيشغّل Claude ومعاه **أدوات**: الأسعار، التاريخ (لحد 10 سنين)، المحفظة، نقطة التعادل، التحويل، والبحث في النت للأخبار.
-3. Claude بيختار الأدوات اللي محتاجها، والسيرفر بينفذها ويرجّع النتيجة، لحد ما يكتب الرد.
-4. الرد بيرجع فيه:
-   - `text`: الرد.
-   - `steps`: الأدوات اللي استخدمتها، وبتظهر فوق الرد ("شافت الأسعار"، "دوّرت في الأخبار"...).
-   - `suggestions`: اقتراحات ليلى بنفسها ("أحسبلك نقطة التعادل؟").
-   - `actions`: تعديلات على المحفظة. **ما بتتنفذش لوحدها**، بتظهر كزرار والمستخدم هو اللي يأكد.
-5. ليلى بتشرح الأرقام وبس. عمرها ما بتقول "اشتري" أو "بيع".
+1. The user writes a question → `AssistantCubit` sends **the whole conversation** to the server. Same idea as section 9: "the AI has no memory".
+2. The server runs Claude with **tools**: prices, history (up to 10 years), the portfolio, the break-even point, conversion, and web search for news.
+3. Claude picks the tools it needs. The server runs them and returns the result, until Claude writes the reply.
+4. The reply comes back with:
+   - `text`: the reply.
+   - `steps`: the tools she used. They show above the reply ("Checked the prices", "Searched the news"...).
+   - `suggestions`: Layla's own suggestions ("Shall I calculate the break-even point for you?").
+   - `actions`: changes to the portfolio. **They do not run by themselves.** They show as a button, and the user is the one who confirms.
+5. Layla only explains the numbers. She never says "buy" or "sell".
 
-### 4.6 الإشعارات
+### 4.6 Notifications
 
-بمكتبة **وصلة** (`wasla`)، وهي بتاعتك (TodiDigitalServices/wasla):
+With the **Wasla** library (`wasla`), which is yours (TodiDigitalServices/wasla):
 
-1. التطبيق بيطلب إذن الإشعارات وياخد توكن من Firebase.
-2. بيبعته للسيرفر: `PUT /me/devices`.
-3. السيرفر بيبعت الإشعار لما:
-   - تنبيه سعر يتحقق (المستخدم عامل تنبيه "لو الدهب عدّى 6000"). السيرفر بيقارن مع كل تحديث سعر.
-   - الأدمن يبعت إشعار لحد معين أو للكل.
-4. لو التطبيق مقفول، أندرويد بيعرضه لوحده. لو مفتوح، التطبيق بيعرضه ككارت فوق الشاشة (`_PushBanner` في `main.dart`).
-5. الدوسة على الإشعار بتفتح صفحة الأصل.
+1. The app asks for notification permission and gets a token from Firebase.
+2. It sends it to the server: `PUT /me/devices`.
+3. The server sends a notification when:
+   - A price alert is triggered (the user set an alert like "if gold goes above 6000"). The server checks with every price update.
+   - The admin sends a notification to a specific person or to everyone.
+4. If the app is closed, Android shows it by itself. If it is open, the app shows it as a card at the top of the screen (`_PushBanner` in `main.dart`).
+5. A tap on the notification opens the asset page.
 
 ---
 
-## 5. السيرفر (Backend)
+## 5. The server (Backend)
 
-Node.js + Express. كل ملف ليه شغلانة واحدة (`backend/src/`):
+Node.js + Express. Each file has one job (`backend/src/`):
 
-| الملف | بيعمل إيه |
+| File | What it does |
 |---|---|
-| `index.js` | بيشغّل كل حاجة ويقرا الإعدادات من environment variables. |
-| `app.js` | كل الـ endpoints (REST) والـ WebSocket. |
-| `prices.js` | بيجيب الأسعار: العالمية من gold-api كل كام ثانية، والمصرية من Daleelak كل 5 دقايق، والعملات الرسمية كل يوم. ولما سعر يتغير يبعته لكل التطبيقات المفتوحة. |
-| `history.js` | تاريخ يومي للأسعار (بيتجمّع كل يوم). |
-| `long-history.js` | تاريخ أسبوعي رسمي/عالمي من مارس 2024. |
-| `accounts.js` | الحسابات (SQLite): تسجيل، دخول، جلسات، البروفايل، المحفظة، والأجهزة اللي داخل منها كل حساب. الباسورد متخزن hash (scrypt)، والتوكن متخزن بصمته بس. |
-| `agent.js` | ليلى: الـ system prompt والأدوات وتشغيل Claude. |
-| `push.js` | الإشعارات وتنبيهات الأسعار (عن طريق وصلة). |
-| `portfolio.js` | التحقق من المحفظة وحساب قيمتها. |
-| `rate-limiter.js` | يمنع الطلبات الكتير: 20 محاولة دخول كل 15 دقيقة، و20 سؤال لليلى في الساعة. |
+| `index.js` | Starts everything and reads the settings from environment variables. |
+| `app.js` | All the endpoints (REST) and the WebSocket. |
+| `prices.js` | Gets the prices: global ones from gold-api every few seconds, Egyptian ones from Daleelak every 5 minutes, and official currency rates every day. When a price changes, it sends it to every open app. |
+| `history.js` | Daily price history (collected every day). |
+| `long-history.js` | Weekly official/global history since March 2024. |
+| `accounts.js` | Accounts (SQLite): sign-up, login, sessions, profile, portfolio, and the devices each account is logged in from. The password is stored as a hash (scrypt), and only the token's fingerprint is stored. |
+| `agent.js` | Layla: the system prompt, the tools, and running Claude. |
+| `push.js` | Notifications and price alerts (through Wasla). |
+| `portfolio.js` | Validates the portfolio and calculates its value. |
+| `rate-limiter.js` | Blocks too many requests: 20 login attempts every 15 minutes, and 20 questions to Layla per hour. |
 
-**ملحوظة عن أسعار العملات:** للعملات بناخد **السعر المرجعي للبنوك** (benchmark) مش "أحسن سعر". السبب إن أحسن سعر شرا وأحسن سعر بيع ممكن ييجوا من بنكين مختلفين، فبيبانوا معكوسين.
+**A note about currency prices:** for currencies we take the **banks' reference price** (benchmark), not the "best price". The reason: the best buy price and the best sell price can come from two different banks, so they look reversed.
 
-**الأمان:**
-- المفاتيح (Claude و Firebase) في ملف `.env` على السيرفر بس، مش في الريبو.
-- لوحة الأدمن بتشتغل بس للإيميلات اللي في `ADMIN_EMAILS`.
-- الأخطاء اللي جاية من Claude ما بتتبعتش للتطبيق زي ما هي.
+**Security:**
+- The keys (Claude and Firebase) are in a `.env` file on the server only, not in the repo.
+- The admin panel only works for the emails in `ADMIN_EMAILS`.
+- Errors coming from Claude are not sent to the app as they are.
 
-### لوحة الأدمن (https://app.todix.cloud)
+### The admin panel (https://app.todix.cloud)
 
-صفحة HTML واحدة (`backend/admin/index.html`) بتكلم نفس الـ API. فيها:
-- عدد المستخدمين وحالة الخدمات (الأسعار، ليلى، الإشعارات).
-- كل مستخدم: محفظته، تنبيهاته، والموبايلات اللي داخل منها.
-- إيقاف حساب أو مسحه.
-- إرسال إشعار لشخص أو للكل، مع سجل الإشعارات اللي اتبعتت.
+A single HTML page (`backend/admin/index.html`) that talks to the same API. It has:
+- The number of users and the status of the services (prices, Layla, notifications).
+- Each user: their portfolio, their alerts, and the phones they are logged in from.
+- Suspending or deleting an account.
+- Sending a notification to one person or to everyone, with a log of the notifications that were sent.
 
 ---
 
-## 6. الرفع على السيرفر
+## 6. Deploying to the server
 
-- السيرفر: VPS على Hostinger (`201.58.240.191`)، والكود في `/opt/dahaby`.
-- **Docker Compose** (`deploy/docker-compose.yml`) بيشغّل حاجتين:
-  - `backend`: السيرفر بتاعنا.
-  - `caddy`: بيعمل HTTPS لوحده، وبيوزّع: `api.todix.cloud` للـ API والتوثيق، و`app.todix.cloud` للأدمن.
-- الداتا (الحسابات والتاريخ) في volume اسمه `/data`، فمش بتضيع لما نعيد البناء.
+- The server: a VPS on Hostinger (`201.58.240.191`), and the code is in `/opt/dahaby`.
+- **Docker Compose** (`deploy/docker-compose.yml`) runs two things:
+  - `backend`: our server.
+  - `caddy`: sets up HTTPS by itself, and routes traffic: `api.todix.cloud` for the API and the docs, and `app.todix.cloud` for the admin panel.
+- The data (accounts and history) is in a volume called `/data`, so it is not lost when we rebuild.
 
-نرفع نسخة جديدة كده:
+We deploy a new version like this:
 
 ```bash
 ssh root@201.58.240.191 'cd /opt/dahaby && git pull && cd deploy && docker compose up -d --build backend'
 ```
 
-التفاصيل في `docs/DEPLOY.md`.
+The details are in `docs/DEPLOY.md`.
 
 ---
 
-## 7. تشغيله على جهازك
+## 7. Running it on your machine
 
 ```bash
-# السيرفر
-cd backend && npm install && npm start          # على localhost:8080
+# The server
+cd backend && npm install && npm start          # on localhost:8080
 
-# التطبيق على السيرفر الحقيقي
+# The app against the real server
 cd app && flutter run --dart-define=BACKEND_URL=https://api.todix.cloud
 
 # APK
 cd app && flutter build apk --release --dart-define=BACKEND_URL=https://api.todix.cloud
 ```
 
-`BACKEND_URL` بيتقري وقت البناء بـ `String.fromEnvironment`، زي `OPENROUTER_API_KEY` في سكشن 9.
+`BACKEND_URL` is read at build time with `String.fromEnvironment`, like `OPENROUTER_API_KEY` in section 9.
 
-## 8. الاختبارات
+## 8. Tests
 
 ```bash
-cd backend && npm test       # 35 اختبار: الأسعار، الحسابات، ليلى، الإشعارات...
-cd app && flutter test       # 53 اختبار: الـ Cubits، المحفظة، التخزين...
+cd backend && npm test       # 35 tests: prices, accounts, Layla, notifications...
+cd app && flutter test       # 53 tests: the Cubits, the portfolio, storage...
 ```
 
 ---
 
-## 9. أسئلة متوقعة
+## 9. Expected questions
 
-**ليه مش بتكلموا Claude من التطبيق مباشرة؟**
-عشان المفتاح. أي حاجة جوه الـ APK ممكن تتفك. المفتاح على السيرفر بس، والتطبيق بيكلم السيرفر بتوكن المستخدم.
+**Why don't you call Claude from the app directly?**
+Because of the key. Anything inside the APK can be unpacked. The key is only on the server, and the app talks to the server with the user's token.
 
-**الأسعار بتتحدث إزاي من غير refresh؟**
-WebSocket. التطبيق بيفتح اتصال واحد مع `/ws`، والسيرفر بيبعت الأسعار أول ما تتغير. لو الاتصال وقع، `PricesCubit` بيعيد المحاولة لوحده، وفي الوقت ده بيعرض آخر أسعار محفوظة مع علامة "مفيش نت" فوق.
+**How do prices update without a refresh?**
+WebSocket. The app opens one connection to `/ws`, and the server sends the prices as soon as they change. If the connection drops, `PricesCubit` retries by itself. Meanwhile, it shows the last saved prices with a "No internet" sign at the top.
 
-**لو مفيش نت؟**
-آخر أسعار والمحفظة والبروفايل محفوظين في SQLite على الموبايل، فالتطبيق بيفتح ويعرضهم. التعديلات بتستنى لحد ما النت يرجع.
+**What if there is no internet?**
+The latest prices, the portfolio and the profile are saved in SQLite on the phone, so the app opens and shows them. Changes wait until the internet comes back.
 
-**Cubit ولا Riverpod؟**
-الاتنين بيحلوا نفس المشكلة (شوف الجدول في 4.1). `Cubit` ≈ `Notifier`، و`emit` ≈ `state =`، و`context.watch` ≈ `ref.watch`.
+**Cubit or Riverpod?**
+Both solve the same problem (see the table in 4.1). `Cubit` ≈ `Notifier`, `emit` ≈ `state =`, and `context.watch` ≈ `ref.watch`.
 
-**ليلى ممكن تغيّر المحفظة لوحدها؟**
-لأ. أي تعديل بيرجع "اقتراح"، والمستخدم يدوس "أكّد" عشان يتنفذ.
+**Can Layla change the portfolio by herself?**
+No. Any change comes back as a "suggestion", and the user taps "Confirm" for it to run.
 
-**الإشعار بيوصل إزاي والتطبيق مقفول؟**
-Firebase Cloud Messaging عن طريق وصلة. السيرفر بيبعت للتوكن بتاع الموبايل، وأندرويد بيعرضه حتى لو التطبيق مقفول.
+**How does a notification arrive when the app is closed?**
+Firebase Cloud Messaging through Wasla. The server sends to the phone's token, and Android shows it even if the app is closed.

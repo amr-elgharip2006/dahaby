@@ -1,139 +1,139 @@
-# خطة مشروع دهبي
+# Dahaby Project Plan
 
-آخر تحديث: 21 نوفمبر 2026
+Last updated: 21 November 2026
 
-الملف ده فيه كل اللي اتفقنا عليه لحد دلوقتي: الفكرة، المعمارية، الـ APIs، الفيتشرز، وترتيب الشغل. الكود لسه ما بدأش.
+This file holds everything we have agreed on so far: the idea, the architecture, the APIs, the features, and the order of work. The code has not started yet.
 
-## 1. الفكرة
+## 1. The idea
 
-تطبيق موبايل (Flutter) لمادة Mobile Development. المستخدم يتابع سعر الدهب والفضة والدولار لحظياً، يسجل اللي عنده، ويشوف قيمته بالجنيه ومكسبه أو خسارته، ومعاه مساعد ذكي يشرح له الأرقام.
+A mobile app (Flutter) for the Mobile Development course. The user follows the price of gold, silver and the dollar in real time. They record what they own and see its value in Egyptian pounds and their profit or loss. A smart assistant explains the numbers to them.
 
-## 2. المعمارية
+## 2. Architecture
 
-التطبيق ما بيكلمش أي API خارجي مباشرة. كل حاجة بتعدي على سيرفر بتاعنا.
+The app never calls an external API directly. Everything goes through our own server.
 
 ```
-┌──────────────┐   WebSocket (أسعار لحظية)   ┌──────────────┐      ┌─────────────────┐
-│              │ ◄────────────────────────── │              │ ───► │ gold-api.com    │
-│ تطبيق Flutter │                             │   Backend    │ ───► │ Daleelak        │
-│              │ ──── REST (تاريخ، AI) ────► │   بتاعنا      │ ───► │ Claude API      │
-└──────────────┘                             └──────────────┘      └─────────────────┘
+┌──────────────┐  WebSocket (live prices)   ┌──────────────┐      ┌─────────────────┐
+│              │ ◄───────────────────────── │              │ ───► │ gold-api.com    │
+│ Flutter app  │                            │   Our        │ ───► │ Daleelak        │
+│              │ ──── REST (history, AI) ─► │   Backend    │ ───► │ Claude API      │
+└──────────────┘                            └──────────────┘      └─────────────────┘
 ```
 
-ليه سيرفر في النص:
+Why a server in the middle:
 
-- **المفاتيح ما تطلعش بره السيرفر.** مفتاح Claude مدفوع، ولو اتحط في التطبيق أي حد يفك الـ APK ياخده.
-- **التحديث يوصل لوحده.** السيرفر هو اللي بيسأل المصادر، ولما السعر يتغير يبعته لكل التطبيقات المفتوحة. المستخدم ما بيعملش refresh.
-- **طلب واحد للمصدر مهما كان عدد المستخدمين**، فمش هنعدي حدود الـ APIs المجانية.
-- **لو مصدر وقع أو اتغير**، بنعدل السيرفر بس من غير ما نطلع نسخة جديدة من التطبيق.
+- **The keys never leave the server.** The Claude key is paid. If it were in the app, anyone who unpacks the APK could take it.
+- **Updates arrive on their own.** The server polls the sources. When a price changes, it sends it to every open app. The user never has to refresh.
+- **One request to each source, no matter how many users**, so we stay within the free API limits.
+- **If a source goes down or changes**, we only fix the server. We do not need to ship a new app version.
 
-## 3. مصادر البيانات
+## 3. Data sources
 
-| المصدر | بيرجع إيه | التحديث | مفتاح؟ |
+| Source | What it returns | Update rate | Key? |
 |---|---|---|---|
-| `api.gold-api.com/price/XAU` و `/XAG` | سعر أونصة الدهب والفضة بالدولار (عالمي) | كل كام ثانية | لأ |
-| `getdaleelak.com/api/v1/feed.json` | سعر السوق المصري بالجنيه: دهب 24/21/18، الجنيه الدهب، فضة، دولار، بيع وشراء، وتاريخ 30 يوم | مرة في الساعة تقريباً | لأ |
-| `open.er-api.com/v6/latest/USD` | سعر الدولار الرسمي (احتياطي) | مرة في اليوم | لأ |
-| Claude API | المساعد الذكي | — | أيوه، مدفوع، على السيرفر بس |
+| `api.gold-api.com/price/XAU` and `/XAG` | Gold and silver price per ounce in dollars (global) | Every few seconds | No |
+| `getdaleelak.com/api/v1/feed.json` | Egyptian market price in pounds: gold 24/21/18, the gold pound coin, silver, dollar, buy and sell, and 30 days of history | About once an hour | No |
+| `open.er-api.com/v6/latest/USD` | Official dollar rate (backup) | Once a day | No |
+| Claude API | The smart assistant | — | Yes, paid, on the server only |
 
-حدود Daleelak: حوالي 1000 طلب في اليوم من نفس العنوان، وهم بيقولوا إن طلب كل 5 دقايق كفاية.
+Daleelak limits: about 1000 requests a day from the same address. They say one request every 5 minutes is enough.
 
-### السعر اللحظي
+### Live price
 
-السعر الأساسي المعروض هو **السعر العالمي**، بيتحدث كل دقيقة أو أقل:
+The main price shown is the **global price**. It updates every minute or faster:
 
 ```
-جرام عيار 24 بالجنيه = (سعر الأونصة بالدولار ÷ 31.1035) × سعر الدولار
-عيار 21 = عيار 24 × 0.875
-عيار 18 = عيار 24 × 0.75
+24K gram in pounds = (ounce price in dollars ÷ 31.1035) × dollar rate
+21K = 24K × 0.875
+18K = 24K × 0.75
 ```
 
-السيرفر بيسأل gold-api.com كل كام ثانية، ولو السعر اتغير يبعته على الـ WebSocket.
+The server asks gold-api.com every few seconds. If the price changed, it sends it on the WebSocket.
 
-### السعر المصري
+### Egyptian price
 
-سعر الصاغة في مصر بيزيد عن العالمي (يوم 21 نوفمبر: عيار 21 محلي 5450 شراء / 5442 بيع، والعالمي 5358). بنجيبه من Daleelak كل 5 دقايق ونعرضه جنب العالمي كمرجع.
+The jewelers' price in Egypt is higher than the global price (on 21 November: local 21K was 5450 buy / 5442 sell, and global was 5358). We fetch it from Daleelak every 5 minutes and show it next to the global price as a reference.
 
-### التاريخ
+### History
 
-- آخر 30 يوم بسعر السوق المصري: محفوظين في `docs/price_history_seed.json` وبييجوا كمان مع كل طلب من Daleelak.
-- أقدم من كده: gold-api.com عنده تاريخ عالمي بس محتاج مفتاح مجاني بتسجيل. لسه ما اتعملش.
-- السيرفر هيخزن الأسعار من يوم ما يشتغل، فالتاريخ هيكبر مع الوقت.
+- The last 30 days at the Egyptian market price: saved in `docs/price_history_seed.json`. They also come with every request to Daleelak.
+- Older than that: gold-api.com has global history, but it needs a free key with sign-up. Not done yet.
+- The server will store prices from the day it starts running, so the history will grow over time.
 
-## 4. الـ Backend
+## 4. The Backend
 
-سيرفر بسيط، مسؤول عن:
+A simple server. It is responsible for:
 
-1. سحب الأسعار من المصادر وتخزين آخر قيمة.
-2. بث الأسعار للتطبيق على WebSocket أول ما تتغير.
-3. `GET /prices` آخر أسعار (لأول فتحة ولو الـ WebSocket مش شغال).
-4. `GET /history` تاريخ الأسعار للرسم البياني.
-5. `POST /ai/summary` و `POST /ai/chat` بيكلموا Claude بالمفتاح اللي على السيرفر.
-6. حد أقصى للطلبات لكل مستخدم على مسارات الـ AI، عشان محدش يصرف الرصيد.
+1. Pulling prices from the sources and storing the latest value.
+2. Broadcasting prices to the app on a WebSocket as soon as they change.
+3. `GET /prices` latest prices (for the first launch, and if the WebSocket is not working).
+4. `GET /history` price history for the chart.
+5. `POST /ai/summary` and `POST /ai/chat` call Claude with the key on the server.
+6. A per-user request limit on the AI routes, so no one can drain the balance.
 
-المفاتيح في environment variables على السيرفر، ومش في الريبو.
+The keys are in environment variables on the server, not in the repo.
 
-## 5. المساعد الذكي (Claude)
+## 5. The smart assistant (Claude)
 
-- **ملخص السوق:** فقرة بالعربي عن حركة السعر في آخر فترة وحالة محفظة المستخدم.
-- **اسأل دهبي:** شات يجاوب من الأسعار وبيانات المحفظة، ويشرح المصطلحات (مصنعية، عيار، أونصة).
+- **Market summary:** a paragraph in Arabic about recent price movement and the state of the user's portfolio.
+- **Ask Dahaby:** a chat that answers from the prices and the portfolio data, and explains terms (making charge, karat, ounce).
 
-قواعد:
+Rules:
 
-- المساعد بيشرح الأرقام بس. ما بيقولش "اشتري" أو "بيع"، وده مكتوب في تعليماته ومعاه تنبيه ظاهر في الشاشة.
-- بيانات المحفظة بتتبعت مع السؤال وما بتتخزنش على السيرفر.
+- The assistant only explains the numbers. It never says "buy" or "sell". This is written in its instructions, and a visible notice is shown on the screen.
+- Portfolio data is sent with the question and is not stored on the server.
 
-## 6. فيتشرز التطبيق
+## 6. App features
 
-**الأساسية**
+**Core**
 
-1. شاشة الأسعار: دهب 24/21/18، فضة، دولار. بتتحدث لوحدها، وفيها السعر العالمي والمصري.
-2. محفظتي: إجمالي القيمة بالجنيه، والمكسب أو الخسارة بالرقم والنسبة.
-3. إضافة وتعديل ومسح عمليات الشراء (النوع، الكمية، سعر الشراء، التاريخ).
-4. العمل بدون نت: آخر أسعار متخزنة مع علامة "غير محدث".
-5. المساعد الذكي: الملخص والشات.
+1. Prices screen: gold 24/21/18, silver, dollar. It updates on its own and shows both the global and the Egyptian price.
+2. My portfolio: total value in pounds, and profit or loss as a number and a percentage.
+3. Add, edit and delete purchases (type, quantity, purchase price, date).
+4. Offline mode: the last stored prices with an "outdated" mark.
+5. The smart assistant: the summary and the chat.
 
-**الإضافية**
+**Extra**
 
-6. رسم بياني لحركة السعر.
-7. تنبيه لما السعر يوصل رقم معين.
-8. حاسبة سريعة (جرامات ← سعر).
-9. Dark mode وعربي / إنجليزي.
+6. A chart of price movement.
+7. An alert when the price reaches a set number.
+8. A quick calculator (grams → price).
+9. Dark mode and Arabic / English.
 
-## 7. تقنيات التطبيق
+## 7. App technologies
 
-- `dio` للـ REST و `web_socket_channel` للأسعار اللحظية
-- `hive` للتخزين المحلي (المحفظة وآخر أسعار)
-- `flutter_bloc` (Cubit) للـ state management
-- `fl_chart` للرسم البياني
-- `flutter_local_notifications` للتنبيهات
+- `dio` for REST and `web_socket_channel` for live prices
+- `hive` for local storage (the portfolio and the latest prices)
+- `flutter_bloc` (Cubit) for state management
+- `fl_chart` for the chart
+- `flutter_local_notifications` for alerts
 
 ```
 lib/
-  data/    الاتصال بالسيرفر والتخزين المحلي
-  logic/   الـ Cubits والحسابات
-  ui/      الشاشات والـ widgets
+  data/    server connection and local storage
+  logic/   the Cubits and the calculations
+  ui/      the screens and widgets
 ```
 
-## 8. ترتيب الشغل
+## 8. Order of work
 
-1. الـ Backend: سحب الأسعار، `GET /prices`، والـ WebSocket.
-2. هيكل التطبيق والـ models وشاشة الأسعار شغالة لحظي.
-3. المحفظة وعمليات الشراء والتخزين المحلي.
-4. حالات الخطأ والأوفلاين.
-5. مسارات الـ AI على السيرفر وشاشة المساعد.
-6. الإضافات: الرسم، التنبيهات، الحاسبة.
-7. تظبيط الشكل وتجهيز الديمو.
+1. The Backend: pulling prices, `GET /prices`, and the WebSocket.
+2. App structure, the models, and a prices screen that updates live.
+3. The portfolio, purchases, and local storage.
+4. Error and offline cases.
+5. The AI routes on the server and the assistant screen.
+6. The extras: the chart, alerts, the calculator.
+7. Polishing the look and preparing the demo.
 
-## 9. قرارات لسه مفتوحة
+## 9. Open decisions
 
-- **مكان رفع الـ Backend.** اتقرر: Hostinger. الاستضافة دي بتشغّل Node.js مش Dart، فالـ backend اتكتب من جديد بـ Node.js (ديسمبر 2026). محتاج باقة Business أو Cloud.
-- **موديل Claude.** اتقرر: `claude-opus-5-5`، والمساعد بقى agent بأدوات. ممكن نغيره من `CLAUDE_MODEL` من غير ما نعدل كود.
-- **السعر المصري:** نعرضه جنب العالمي زي ما مكتوب هنا، ولا نكتفي بالعالمي.
-- **الـ state management:** Cubit، إلا لو المادة ماشية على حاجة تانية.
-- **معاد التسليم وعدد أفراد التيم.**
+- **Where to host the Backend.** Decided: Hostinger. This hosting runs Node.js, not Dart, so the backend was rewritten in Node.js (December 2026). It needs a Business or Cloud plan.
+- **Claude model.** Decided: `claude-opus-5-5`, and the assistant is now an agent with tools. We can change it through `CLAUDE_MODEL` without changing code.
+- **The Egyptian price:** show it next to the global price as written here, or show only the global price.
+- **State management:** Cubit, unless the course uses something else.
+- **Delivery date and team size.**
 
-## 10. تنبيهات
+## 10. Notices
 
-- الأسعار استرشادية، والتطبيق مش نصيحة استثمارية.
-- Daleelak خدمة صغيرة ومجانية وممكن تقف، وعشان كده السعر العالمي هو الأساس.
+- Prices are for guidance only, and the app is not investment advice.
+- Daleelak is a small, free service and may stop. That is why the global price is the base.
