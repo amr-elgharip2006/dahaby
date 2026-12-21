@@ -1,5 +1,3 @@
-# Dahaby backend. Node 24 has SQLite built in (node:sqlite), so there is
-# nothing native to compile.
 FROM node:24-alpine
 
 WORKDIR /app
@@ -12,7 +10,6 @@ COPY src ./src
 COPY admin ./admin
 COPY docs ./docs
 
-# The database and price history live in /data, a volume that survives updates.
 RUN mkdir -p /data && chown node:node /data
 VOLUME /data
 USER node

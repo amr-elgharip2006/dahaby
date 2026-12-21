@@ -95,22 +95,52 @@ screenshots/         # screenshots for this README
 
 ## Packages
 
+### Wasla (notifications)
+
+[**Wasla**](https://github.com/TodiDigitalServices/wasla) sends the push notifications: price alerts and messages from the admin, through Firebase (and Huawei push). It has two parts:
+
+- In the app: [`wasla`](https://pub.dev/packages/wasla) registers the phone and opens the right page when a notification is tapped.
+- On the server: [`@todiai/wasla`](https://www.npmjs.com/package/@todiai/wasla) sends the notifications.
+
+### The app (Flutter)
+
 | Package | Why |
 |---|---|
-| `go_router` | Navigation and the route guard |
-| `dio` | Talking to the API |
-| `shared_preferences` | Token, theme and language |
-| `sqflite` | A copy of the portfolio and prices on the phone, so it opens offline |
-| `flutter_bloc`, `equatable` | State management |
-| `web_socket_channel` | Live prices |
-| `fl_chart` | Charts |
-| `intl`, `flutter_localizations` | Numbers and dates, Arabic and English |
-| `wasla` | Notifications (Firebase) |
-| `image_picker` | Account picture |
-| `lucide_icons_flutter`, `country_flags` | Icons and flags |
-| `device_info_plus` | The phone's name in the admin dashboard |
-| `url_launcher` | Opening links |
-| `bloc_test`, `mocktail`, `sqflite_common_ffi` | Tests |
+| [`go_router`](https://pub.dev/packages/go_router) | Navigation and the route guard |
+| [`dio`](https://pub.dev/packages/dio) | Talking to the API |
+| [`shared_preferences`](https://pub.dev/packages/shared_preferences) | Token, theme and language |
+| [`sqflite`](https://pub.dev/packages/sqflite), [`path`](https://pub.dev/packages/path) | A copy of the portfolio and prices on the phone, so it opens offline |
+| [`flutter_bloc`](https://pub.dev/packages/flutter_bloc), [`equatable`](https://pub.dev/packages/equatable) | State management |
+| [`web_socket_channel`](https://pub.dev/packages/web_socket_channel) | Live prices |
+| [`fl_chart`](https://pub.dev/packages/fl_chart) | Charts |
+| [`intl`](https://pub.dev/packages/intl), `flutter_localizations` | Numbers and dates, Arabic and English |
+| [`wasla`](https://pub.dev/packages/wasla) | Notifications |
+| [`image_picker`](https://pub.dev/packages/image_picker) | Account picture |
+| [`lucide_icons_flutter`](https://pub.dev/packages/lucide_icons_flutter), [`country_flags`](https://pub.dev/packages/country_flags) | Icons and flags |
+| [`device_info_plus`](https://pub.dev/packages/device_info_plus) | The phone's name in the admin dashboard |
+| [`package_info_plus`](https://pub.dev/packages/package_info_plus) | The app version in settings |
+| [`url_launcher`](https://pub.dev/packages/url_launcher) | Opening links |
+| [`bloc_test`](https://pub.dev/packages/bloc_test), [`mocktail`](https://pub.dev/packages/mocktail), [`sqflite_common_ffi`](https://pub.dev/packages/sqflite_common_ffi) | Tests |
+| [`flutter_launcher_icons`](https://pub.dev/packages/flutter_launcher_icons) | The app icon |
+
+### The server (Node.js)
+
+| Package | Why |
+|---|---|
+| [`@anthropic-ai/sdk`](https://www.npmjs.com/package/@anthropic-ai/sdk) | Layla: talking to Claude |
+| [`@todiai/wasla`](https://www.npmjs.com/package/@todiai/wasla) | Sending notifications |
+| [`express`](https://www.npmjs.com/package/express) | The API |
+| [`ws`](https://www.npmjs.com/package/ws) | Live prices over WebSocket |
+| [`zod`](https://www.npmjs.com/package/zod) | Checking the data each request sends |
+
+### Data sources
+
+| Source | What |
+|---|---|
+| [gold-api.com](https://gold-api.com) | World gold and silver prices |
+| [open.er-api.com](https://www.exchangerate-api.com/docs/free) | Exchange rates |
+| Daleelak | Egyptian market gold prices |
+| [Claude API](https://docs.claude.com) | Layla |
 
 ## Run it
 

@@ -1,18 +1,14 @@
-# The API, the WebSocket, and its documentation at /.
 {$DOMAIN} {
 	encode zstd gzip
 	reverse_proxy backend:8080
 }
 
-# The admin dashboard.
 {$ADMIN_DOMAIN:admin.localhost} {
 	encode zstd gzip
 	redir / /admin/ 302
 	reverse_proxy backend:8080
 }
 
-# The web version of the app (optional). Build it first with
-#   flutter build web --dart-define=BACKEND_URL=https://<DOMAIN>
 {$APP_DOMAIN:app.localhost} {
 	encode zstd gzip
 	root * /srv/web
