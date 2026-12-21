@@ -149,7 +149,7 @@ abstract final class AssistantLauncher {
         showDragHandle: false,
         builder: (_) => DraggableScrollableSheet(
           expand: false,
-          initialChildSize: 0.9,
+          initialChildSize: 0.96,
           minChildSize: 0.5,
           maxChildSize: 0.96,
           builder: (context, scroll) => AssistantPanel(scroll: scroll),
@@ -579,22 +579,24 @@ class _Messages extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.builder(
-      controller: scroll,
-      padding: const EdgeInsets.all(16),
-      itemCount: state.entries.length + 1,
-      itemBuilder: (context, i) {
-        if (i < state.entries.length) {
-          return _Bubble(index: i, entry: state.entries[i]);
-        }
-        if (state.sending) return const _Typing();
-        final last = state.entries.last;
-        if (last.fromUser) return const SizedBox.shrink();
-        return _FollowUps(
-          options: followUps(context, last.steps, last.suggestions),
-          onPick: onPick,
-        );
-      },
+    return SelectionArea(
+      child: ListView.builder(
+        controller: scroll,
+        padding: const EdgeInsets.all(16),
+        itemCount: state.entries.length + 1,
+        itemBuilder: (context, i) {
+          if (i < state.entries.length) {
+            return _Bubble(index: i, entry: state.entries[i]);
+          }
+          if (state.sending) return const _Typing();
+          final last = state.entries.last;
+          if (last.fromUser) return const SizedBox.shrink();
+          return _FollowUps(
+            options: followUps(context, last.steps, last.suggestions),
+            onPick: onPick,
+          );
+        },
+      ),
     );
   }
 }
@@ -1053,7 +1055,7 @@ class _Bubble extends StatelessWidget {
                   bottomEnd: Radius.circular(user ? 4 : 18),
                 ),
               ),
-              child: SelectableText(
+              child: Text(
                 entry.text,
                 style: TextStyle(
                   color: user ? scheme.surface : scheme.onSurface,
