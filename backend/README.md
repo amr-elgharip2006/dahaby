@@ -72,7 +72,7 @@ Requests to Claude include `fallbacks: "default"`: if the model refuses a questi
 
 ## Deploying to a server
 
-See [docs/DEPLOY.md](../docs/DEPLOY.md): a VPS with Docker and Caddy, or on your machine.
+See [deploy/README.md](../deploy/README.md): a VPS with Docker and Caddy, or on your machine.
 
 ## Deploying to Hostinger
 

@@ -1,7 +1,7 @@
 # Dahaby
 
 <p align="center">
-  <img src="app/assets/icon/icon.png" width="96" alt="Dahaby icon">
+  <img src="app/assets/icon/icon_round.png" width="96" alt="Dahaby icon">
 </p>
 
 **Dahaby is the gold and currency market in your pocket.** A Flutter app with live Egyptian gold, silver and currency prices. It has a portfolio that values what you own in EGP, price alerts, and an AI assistant, Layla, who explains the numbers.
@@ -13,11 +13,11 @@
 
 | Sign in | Market | Asset page | Chart |
 |---|---|---|---|
-| <img src="docs/screenshots/login.png" width="200"> | <img src="docs/screenshots/market.png" width="200"> | <img src="docs/screenshots/asset.png" width="200"> | <img src="docs/screenshots/chart.png" width="200"> |
+| <img src="screenshots/login.png" width="200"> | <img src="screenshots/market.png" width="200"> | <img src="screenshots/asset.png" width="200"> | <img src="screenshots/chart.png" width="200"> |
 
 | Converter | Portfolio | Calculator | Settings |
 |---|---|---|---|
-| <img src="docs/screenshots/converter.png" width="200"> | <img src="docs/screenshots/portfolio.png" width="200"> | <img src="docs/screenshots/calculator.png" width="200"> | <img src="docs/screenshots/settings.png" width="200"> |
+| <img src="screenshots/converter.png" width="200"> | <img src="screenshots/portfolio.png" width="200"> | <img src="screenshots/calculator.png" width="200"> | <img src="screenshots/settings.png" width="200"> |
 
 ## Features
 
@@ -90,7 +90,7 @@ app/lib/
   ui/                # screens, widgets and the theme
 backend/             # Node.js server: prices, accounts, Layla (Claude), notifications
 deploy/              # Docker + Caddy for the server
-docs/                # walkthrough and screenshots
+screenshots/         # screenshots for this README
 ```
 
 ## Packages
@@ -128,7 +128,7 @@ flutter build apk --release --split-per-abi --dart-define=BACKEND_URL=https://ap
 
 Tests: `flutter test` in `app/`, and `npm test` in `backend/`.
 
-The server: [backend/README.md](backend/README.md). Deploying to the VPS: [docs/DEPLOY.md](docs/DEPLOY.md).
+The server: [backend/README.md](backend/README.md). Deploying to the VPS: [deploy/README.md](deploy/README.md).
 
 ## Architecture
 
