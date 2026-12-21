@@ -6,6 +6,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/assets.dart';
 import '../data/portfolio.dart';
+import '../data/history_point.dart';
+import '../data/price_repository.dart';
 import '../data/price_snapshot.dart';
 import '../logic/portfolio_cubit.dart';
 import '../logic/prices_cubit.dart';
@@ -850,6 +852,78 @@ class _HoldingFormState extends State<_HoldingForm> {
   );
   late final _note = TextEditingController(text: widget.existing?.note ?? '');
   late DateTime? _boughtOn = widget.existing?.boughtOn;
+  late bool _total = widget.existing == null;
+  bool _autoFilled = false;
+  bool _lookingUp = false;
+  String? _priceNote;
+
+  @override
+  void initState() {
+    super.initState();
+    _quantity.addListener(_refresh);
+    _price.addListener(_refresh);
+  }
+
+  void _refresh() => setState(() {});
+
+  double? get _amount => double.tryParse(_quantity.text.trim());
+
+  double? get _unitPrice {
+    final entered = double.tryParse(_price.text.trim());
+    if (entered == null) return null;
+    if (!_total) return entered;
+    final amount = _amount;
+    return amount == null || amount <= 0 ? null : entered / amount;
+  }
+
+  void _setMode(bool total) {
+    final unit = _unitPrice;
+    final amount = _amount;
+    setState(() {
+      _total = total;
+      if (unit != null && amount != null) {
+        _price.text = _plain(total ? unit * amount : unit);
+      }
+    });
+  }
+
+  static String _plain(double v) =>
+      v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+
+  Future<void> _pickDate(DateTime day) async {
+    setState(() {
+      _boughtOn = day;
+      _priceNote = null;
+    });
+    if (_price.text.trim().isNotEmpty && !_autoFilled) return;
+    setState(() => _lookingUp = true);
+    HistoryPoint? point;
+    try {
+      point = await context.read<PriceRepository>().priceOn(_assetId, day);
+    } catch (_) {
+      point = null;
+    }
+    if (!mounted) return;
+    final unit = point?.buy ?? point?.value;
+    final amount = _amount;
+    setState(() {
+      _lookingUp = false;
+      if (unit == null) {
+        _priceNote = AppLang.t(
+          'مفيش سعر متسجل لليوم ده، اكتبه إنت',
+          'No saved price for that day, type it in',
+        );
+        return;
+      }
+      _autoFilled = true;
+      _price.text = _plain(_total && amount != null ? unit * amount : unit);
+      if (_total && amount == null) _total = false;
+      _priceNote = AppLang.t(
+        'اتحط سعر يوم ${_day.format(point!.date)} لوحده، تقدر تغيّره',
+        'Filled with the price on ${_day.format(point.date)}, you can change it',
+      );
+    });
+  }
 
   @override
   void dispose() {
@@ -870,7 +944,7 @@ class _HoldingFormState extends State<_HoldingForm> {
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final cubit = context.read<PortfolioCubit>();
-    final price = double.tryParse(_price.text.trim());
+    final price = _unitPrice;
     final note = _note.text.trim();
     final holding = Holding(
       id: widget.existing?.id ?? Holding.newId(),
@@ -931,16 +1005,23 @@ class _HoldingFormState extends State<_HoldingForm> {
                 validator: _positive,
               ),
               const SizedBox(height: 12),
+              _PurchaseDateButton(
+                date: _boughtOn,
+                busy: _lookingUp,
+                onPicked: _pickDate,
+              ),
+              const SizedBox(height: 12),
+              _PriceModeToggle(total: _total, unit: unit, onChanged: _setMode),
+              const SizedBox(height: 8),
               _BuyPriceField(
                 controller: _price,
                 unit: unit,
+                total: _total,
+                note: _priceNote,
                 validator: (v) => _positive(v, optional: true),
+                onTyped: () => _autoFilled = false,
               ),
-              const SizedBox(height: 12),
-              _PurchaseDateButton(
-                date: _boughtOn,
-                onPicked: (d) => setState(() => _boughtOn = d),
-              ),
+              _CostPreview(unitPrice: _unitPrice, amount: _amount, unit: unit),
               const SizedBox(height: 12),
               _NoteField(controller: _note),
               const SizedBox(height: 8),
@@ -1005,27 +1086,107 @@ class _BuyPriceField extends StatelessWidget {
     super.key,
     required this.controller,
     required this.unit,
+    required this.total,
     required this.validator,
+    required this.onTyped,
+    this.note,
   });
 
   final TextEditingController controller;
   final String unit;
+  final bool total;
+  final String? note;
   final FormFieldValidator<String> validator;
+  final VoidCallback onTyped;
 
   @override
   Widget build(BuildContext context) {
     return _NumberField(
+      key: const Key('buy-price'),
       controller: controller,
-      label: context.t(
-        'سعر الشراء لل$unit (اختياري)',
-        'Buy price per $unit (optional)',
-      ),
-      helper: context.t(
-        'عشان نحسب مكسبك أو خسارتك',
-        'So we can work out your profit or loss',
-      ),
+      label: total
+          ? context.t('دفعت كام كله؟ (اختياري)', 'Total you paid (optional)')
+          : context.t(
+              'سعر الشراء لل$unit (اختياري)',
+              'Buy price per $unit (optional)',
+            ),
+      helper:
+          note ??
+          context.t(
+            'عشان نحسب مكسبك أو خسارتك',
+            'So we can work out your profit or loss',
+          ),
       suffix: context.pound,
       validator: validator,
+      onChanged: (_) => onTyped(),
+    );
+  }
+}
+
+class _PriceModeToggle extends StatelessWidget {
+  const _PriceModeToggle({
+    super.key,
+    required this.total,
+    required this.unit,
+    required this.onChanged,
+  });
+
+  final bool total;
+  final String unit;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<bool>(
+      showSelectedIcon: false,
+      segments: [
+        ButtonSegment(
+          value: true,
+          label: Text(context.t('المبلغ كله', 'Total paid')),
+        ),
+        ButtonSegment(
+          value: false,
+          label: Text(context.t('سعر ال$unit', 'Per $unit')),
+        ),
+      ],
+      selected: {total},
+      onSelectionChanged: (v) => onChanged(v.first),
+    );
+  }
+}
+
+class _CostPreview extends StatelessWidget {
+  const _CostPreview({
+    super.key,
+    required this.unitPrice,
+    required this.amount,
+    required this.unit,
+  });
+
+  final double? unitPrice;
+  final double? amount;
+  final String unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final unitPrice = this.unitPrice;
+    final amount = this.amount;
+    if (unitPrice == null || amount == null || amount <= 0) {
+      return const SizedBox(height: 4);
+    }
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 12, top: 6),
+      child: Text(
+        context.t(
+          'يعني ال$unit بـ ${egp(unitPrice)} ${context.pound} · الإجمالي ${egp(unitPrice * amount)} ${context.pound}',
+          '${egp(unitPrice)} ${context.pound} per $unit · ${egp(unitPrice * amount)} ${context.pound} in total',
+        ),
+        key: const Key('cost-preview'),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Theme.of(context).colorScheme.primary,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
@@ -1038,6 +1199,7 @@ class _NumberField extends StatelessWidget {
     required this.suffix,
     required this.validator,
     this.helper,
+    this.onChanged,
   });
 
   final TextEditingController controller;
@@ -1045,6 +1207,7 @@ class _NumberField extends StatelessWidget {
   final String suffix;
   final String? helper;
   final FormFieldValidator<String> validator;
+  final ValueChanged<String>? onChanged;
 
   static final _decimal = FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'));
 
@@ -1058,8 +1221,10 @@ class _NumberField extends StatelessWidget {
         labelText: label,
         helperText: helper,
         suffixText: suffix,
+        helperMaxLines: 2,
       ),
       validator: validator,
+      onChanged: onChanged,
     );
   }
 }
@@ -1098,16 +1263,23 @@ class _PurchaseDateButton extends StatelessWidget {
     super.key,
     required this.date,
     required this.onPicked,
+    this.busy = false,
   });
 
   final DateTime? date;
   final ValueChanged<DateTime> onPicked;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final date = this.date;
     return OutlinedButton.icon(
-      icon: const Icon(LucideIcons.calendarDays, size: 18),
+      icon: busy
+          ? const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(LucideIcons.calendarDays, size: 18),
       label: Text(
         date == null
             ? context.t('تاريخ الشراء (اختياري)', 'Purchase date (optional)')

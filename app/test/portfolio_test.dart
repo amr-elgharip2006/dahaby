@@ -1,3 +1,4 @@
+import 'package:dahaby/data/history_point.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:dahaby/data/assets.dart';
 import 'package:dahaby/data/assistant_repository.dart';
@@ -184,5 +185,58 @@ void main() {
     expect(portfolio.state.length, 3);
     expect(portfolio.state.last.assetId, 'gold21');
     expect(portfolio.state.last.quantity, 3);
+  });
+
+  testWidgets('the total you paid is split per unit before saving', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final prices = PricesCubit(_MockRepository())
+      ..emit(PricesState(snapshot: _snapshot));
+    final portfolio = PortfolioCubit(_MemoryStore(const []));
+    addTearDown(prices.close);
+    addTearDown(portfolio.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: prices),
+              BlocProvider.value(value: portfolio),
+            ],
+            child: const PortfolioScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('add-holding')).first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'الكمية'), '100');
+    await tester.enterText(find.byKey(const Key('buy-price')), '1000');
+    await tester.pump();
+    expect(find.byKey(const Key('cost-preview')), findsOneWidget);
+    expect(find.textContaining('الإجمالي 1,000'), findsOneWidget);
+    await tester.ensureVisible(find.text('حفظ'));
+    await tester.tap(find.text('حفظ'));
+    await tester.pumpAndSettle();
+    expect(portfolio.state.single.quantity, 100);
+    expect(portfolio.state.single.buyPriceEgp, 10);
+  });
+
+  test('closestPoint picks the nearest saved price to the day', () {
+    final points = [
+      HistoryPoint(date: DateTime(2026, 12, 1), buy: 55),
+      HistoryPoint(date: DateTime(2026, 12, 8), buy: 57),
+      HistoryPoint(date: DateTime(2026, 12, 15), ref: 58),
+    ];
+    expect(closestPoint(points, DateTime(2026, 12, 7))?.buy, 57);
+    expect(closestPoint(points, DateTime(2026, 12, 14))?.value, 58);
+    expect(closestPoint(points, DateTime(2025, 1, 1)), isNull);
   });
 }

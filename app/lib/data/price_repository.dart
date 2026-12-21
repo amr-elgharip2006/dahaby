@@ -147,6 +147,15 @@ class PriceRepository {
     (p) => p.isEmpty,
   );
 
+  Future<HistoryPoint?> priceOn(String assetId, DateTime day) async {
+    final age = DateTime.now().difference(day).inDays;
+    if (age <= 30) {
+      final daily = closestPoint(await history(assetId, days: 31), day);
+      if (daily != null) return daily;
+    }
+    return closestPoint(await longHistory(assetId), day);
+  }
+
   Future<List<HistoryPoint>> _longHistory(String assetId) async {
     final res = await _dio.get<Map<String, dynamic>>(
       '/history/long',
@@ -207,4 +216,23 @@ class PriceRepository {
     _cache.write(jsonEncode(json));
     return snapshot;
   }
+}
+
+HistoryPoint? closestPoint(
+  List<HistoryPoint> points,
+  DateTime day, {
+  Duration maxGap = const Duration(days: 10),
+}) {
+  HistoryPoint? best;
+  Duration? bestGap;
+  for (final p in points) {
+    if ((p.buy ?? p.value) == null) continue;
+    final gap = p.date.difference(day).abs();
+    if (gap > maxGap) continue;
+    if (bestGap == null || gap < bestGap) {
+      best = p;
+      bestGap = gap;
+    }
+  }
+  return best;
 }
